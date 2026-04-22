@@ -1,0 +1,2151 @@
+<!doctype html>
+<html lang="tr" x-data="app()" x-init="init()" :class="theme" :data-theme="theme" :data-role="role">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=yes" />
+<meta name="color-scheme" content="dark light" />
+<meta name="theme-color" content="#0c0b09" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
+<title>arsam/labs · konsol</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: { extend: {
+    fontFamily: {
+      sans: ['Roboto','ui-sans-serif','system-ui','sans-serif'],
+      mono: ['"Roboto Mono"','ui-monospace','monospace'],
+      serif: ['"Roboto Serif"','ui-serif','serif'],
+    },
+    colors: {
+      ink:{50:'#fafaf9',100:'#f4f3f0',200:'#e7e5df',300:'#c9c5bb',400:'#8a8679',500:'#5a564d',600:'#3d3a33',700:'#27251f',800:'#1a1915',850:'#121110',900:'#0c0b09',950:'#050504'},
+      terra:{50:'#fbf5ef',100:'#f5e6d6',200:'#ecc9a8',300:'#deab7b',400:'#cf8a54',500:'#bc6d38',600:'#9a542c',700:'#763f24',800:'#512b1c',900:'#2e1811'},
+      signal:{ok:'#4c7a46',warn:'#b88a2a',bad:'#a84236',info:'#3e6d8a'}
+    },
+    letterSpacing:{tightest:'-0.04em',tighter:'-0.022em'},
+  }}
+}
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,300&family=Roboto+Mono:wght@300;400;500&family=Roboto+Serif:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web"></script>
+<script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+<style>
+  html,body{ font-family:'Roboto',sans-serif; font-weight:300; font-size:16px; -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; }
+  html.dark body{ background:#0c0b09; color:#e7e5df; }
+  html:not(.dark) body{ background:#fafaf9; color:#27251f; }
+
+  [class*="ph-"]{ font-size:1.05em; vertical-align:-0.12em; }
+
+  /* Safe areas iOS */
+  .pb-safe{ padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  .pt-safe{ padding-top: env(safe-area-inset-top); }
+
+  /* Glass yalnızca overlay chrome'da */
+  .glass{ backdrop-filter: blur(20px) saturate(1.2); -webkit-backdrop-filter: blur(20px) saturate(1.2); }
+  html.dark .glass{ background: rgba(18,17,16,0.85); }
+  html:not(.dark) .glass{ background: rgba(255,255,255,0.85); }
+
+  /* Focus ring */
+  :focus-visible{ outline: 2px solid #cf8a54; outline-offset: 2px; border-radius: 6px; }
+
+  /* Scrollbar (desktop) */
+  @media (min-width: 1024px){
+    ::-webkit-scrollbar{ width:10px; height:10px }
+    ::-webkit-scrollbar-thumb{ background:#27251f; border-radius:10px; border:2px solid transparent; background-clip:padding-box }
+    html:not(.dark) ::-webkit-scrollbar-thumb{ background:#c9c5bb; background-clip:padding-box; border:2px solid transparent }
+  }
+
+  /* Motion */
+  .mot-pop{ animation: pop .26s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pop { from{ transform:scale(.96); opacity:0 } to{ transform:scale(1); opacity:1 } }
+  .mot-up{ animation: up .22s ease-out; }
+  @keyframes up { from{ transform:translateY(8px); opacity:0 } to{ transform:translateY(0); opacity:1 } }
+  .mot-blink{ animation: blink 1.2s steps(2) infinite; }
+  @keyframes blink { 50%{ opacity:0 } }
+  .shimmer{ background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent); background-size:200% 100%; animation: shim 1.6s infinite; }
+  @keyframes shim { 0%{ background-position:200% 0 } 100%{ background-position:-200% 0 } }
+
+  /* Role bands */
+  [data-role="platform"] .role-band  { border-color:#3d3a33; background:linear-gradient(90deg,rgba(207,138,84,.05),transparent 70%); }
+  [data-role="seller"] .role-band    { border-color:#4c7a46; background:linear-gradient(90deg,rgba(76,122,70,.14),transparent 70%); }
+  [data-role="subtenant"] .role-band { border-color:#3e6d8a; background:linear-gradient(90deg,rgba(62,109,138,.14),transparent 70%); }
+  [data-role="buyer"] .role-band     { border-color:#bc6d38; background:linear-gradient(90deg,rgba(188,109,56,.14),transparent 70%); }
+  [data-role="moderator"] .role-band { border-color:#a84236; background:linear-gradient(90deg,rgba(168,66,54,.14),transparent 70%); }
+
+  .dot-platform{ background:#cf8a54 }
+  .dot-seller{ background:#4c7a46 }
+  .dot-subtenant{ background:#3e6d8a }
+  .dot-buyer{ background:#bc6d38 }
+  .dot-moderator{ background:#a84236 }
+
+  .pill-platform{ background:#27251f; color:#deab7b; border:1px solid #3d3a33 }
+  .pill-seller{ background:rgba(76,122,70,.15); color:#7fa87a; border:1px solid rgba(76,122,70,.4) }
+  .pill-subtenant{ background:rgba(62,109,138,.15); color:#7ea7be; border:1px solid rgba(62,109,138,.4) }
+  .pill-buyer{ background:rgba(188,109,56,.15); color:#deab7b; border:1px solid rgba(188,109,56,.4) }
+  .pill-moderator{ background:rgba(168,66,54,.15); color:#d08a80; border:1px solid rgba(168,66,54,.4) }
+
+  html:not(.dark) .pill-platform{ background:#f4f3f0; color:#512b1c; border-color:#c9c5bb }
+
+  /* Impersonation strip */
+  .imp-strip{ background: repeating-linear-gradient(135deg, rgba(184,138,42,.12) 0 10px, transparent 10px 20px); border-top:1px solid #b88a2a; border-bottom:1px solid #b88a2a; }
+
+  /* Minimum 1rem body (ruleset) */
+  .text-body{ font-size:1rem; line-height:1.55 }
+  .text-meta{ font-size:0.9375rem; line-height:1.5 }
+  .text-display{ font-family:'Roboto Serif',serif; font-weight:300; letter-spacing:-0.02em; }
+
+  /* Diff */
+  .diff-add{ background:rgba(76,122,70,.16); border-left:2px solid #4c7a46 }
+  .diff-del{ background:rgba(168,66,54,.16); border-left:2px solid #a84236; text-decoration:line-through; opacity:.75 }
+
+  /* Step indicator */
+  .step{ border-left:2px solid #27251f; padding-left:12px; }
+  html:not(.dark) .step{ border-left-color:#e7e5df }
+  .step.ok{ border-left-color:#4c7a46 }
+  .step.wait{ border-left-color:#b88a2a }
+  .step.bad{ border-left-color:#a84236 }
+
+  summary::-webkit-details-marker{ display:none }
+  summary{ list-style:none; cursor:pointer }
+
+  kbd{ font-family:'Roboto Mono',monospace; font-size:.72rem; letter-spacing:.02em; padding:2px 6px; border-radius:5px; background:#27251f; border:1px solid #3d3a33; color:#c9c5bb; }
+  html:not(.dark) kbd{ background:#f4f3f0; border-color:#e7e5df; color:#5a564d }
+
+  /* Grid bg only desktop — mobile'da performans için kapalı */
+  @media (min-width: 1024px){
+    body::before{
+      content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse at 50% 0%, black 20%, transparent 70%);
+    }
+    html:not(.dark) body::before{
+      background-image:
+        linear-gradient(to right, rgba(0,0,0,0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0,0,0,0.035) 1px, transparent 1px);
+    }
+  }
+
+  .noise{ position:relative }
+  .noise::after{ content:""; position:absolute; inset:0; pointer-events:none; opacity:.035; mix-blend-mode:overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='0.9'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.5'/></svg>"); }
+
+  /* Mobile bottom sheet handle */
+  .sheet-handle{ width:36px; height:4px; border-radius:2px; background:#3d3a33; margin:8px auto; }
+  html:not(.dark) .sheet-handle{ background:#c9c5bb }
+
+  /* Prevent body scroll when modal open */
+  body.modal-open{ overflow:hidden; position:fixed; width:100%; }
+
+  /* Prose for empty state */
+  .prose-ink p{ color:#8a8679; font-size:.9375rem; line-height:1.55 }
+
+  /* Chart sparkline colors */
+  .stroke-terra{ stroke:#cf8a54 }
+</style>
+</head>
+
+<body class="min-h-screen antialiased relative">
+
+<!-- ============================================================== -->
+<!-- ROLE IMPERSONATION STRIP -->
+<!-- ============================================================== -->
+<div x-show="role !== 'platform'" x-cloak class="imp-strip text-[12px] md:text-[13px] px-3 md:px-4 py-1.5 flex items-center gap-2 relative z-30">
+  <i class="ph-bold ph-eye text-terra-300 shrink-0"></i>
+  <span class="font-medium shrink-0">Sim</span>
+  <span class="hidden sm:inline text-ink-400">·</span>
+  <span class="truncate min-w-0"><span x-text="roleLabel(role)"></span> olarak</span>
+  <button @click="goRole('platform')" class="ml-auto text-[11px] md:text-xs underline underline-offset-2 hover:text-terra-300 shrink-0 whitespace-nowrap">platforma dön</button>
+</div>
+
+<!-- ============================================================== -->
+<!-- HEADER — mobile-first -->
+<!-- ============================================================== -->
+<header class="role-band sticky top-0 z-30 border-b backdrop-blur-md" :class="theme==='dark'?'bg-ink-900/80':'bg-ink-50/80'">
+  <div class="flex items-center gap-1.5 md:gap-3 px-3 md:px-6 h-14">
+
+    <!-- Menu (all screens) -->
+    <button @click="nav.open = true" class="p-2 -ml-2 rounded-md hover:bg-ink-700/40 shrink-0" aria-label="Menü">
+      <i class="ph ph-list text-xl"></i>
+    </button>
+
+    <!-- Brand — mobilde sadece monogram -->
+    <a href="#/home" @click.prevent="go('#/home')" class="flex items-center gap-2 shrink-0" aria-label="Ana sayfa">
+      <span class="w-7 h-7 rounded-md bg-gradient-to-br from-terra-400 to-terra-700 grid place-items-center">
+        <i class="ph-fill ph-triangle text-ink-900 text-sm"></i>
+      </span>
+      <span class="font-serif text-[17px] tracking-tighter hidden sm:inline"><b class="font-medium">arsam</b><span class="text-ink-400">/labs</span></span>
+    </a>
+
+    <!-- Command bar -->
+    <button @click="openPalette()"
+      class="flex-1 flex items-center gap-2 md:gap-3 px-2 md:px-3 h-9 md:h-10 rounded-lg border transition min-w-0"
+      :class="theme==='dark'?'bg-ink-800/60 hover:bg-ink-700/60 border-ink-700/60':'bg-ink-100 hover:bg-ink-200 border-ink-200'">
+      <i class="ph ph-magnifying-glass text-sm shrink-0" :class="theme==='dark'?'text-ink-400':'text-ink-500'"></i>
+      <span class="text-[13px] md:text-meta truncate flex-1 text-left" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+        <span class="sm:hidden">Ara veya komut…</span>
+        <span class="hidden sm:inline">İlan · ekip · eylem ara · doğal dilde iste…</span>
+      </span>
+      <kbd class="hidden lg:inline">⌘K</kbd>
+    </button>
+
+    <!-- Utility rail -->
+    <div class="flex items-center gap-0.5 shrink-0">
+      <button @click="toggleTheme()" class="p-2 rounded-md hover:bg-ink-700/40" :aria-label="theme==='dark'?'Aydınlık':'Karanlık'">
+        <i class="ph" :class="theme==='dark'?'ph-sun':'ph-moon'"></i>
+      </button>
+      <button @click="agent.open = !agent.open" class="p-2 rounded-md hover:bg-ink-700/40 relative" aria-label="Ajan">
+        <i class="ph-duotone ph-sparkle text-terra-300"></i>
+        <span x-show="agent.unread" class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-terra-400 mot-blink"></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================== -->
+<!-- MAIN LAYOUT -->
+<!-- ============================================================== -->
+<div class="relative z-10 flex" style="min-height: calc(100vh - 3.5rem);">
+
+  <!-- Desktop rail sidebar (lg+) -->
+  <nav class="hidden lg:flex flex-col items-center gap-1 w-14 border-r shrink-0 py-3"
+       :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+    <template x-for="item in rail()" :key="item.key">
+      <a :href="item.href" @click.prevent="go(item.href)"
+        class="relative w-10 h-10 rounded-lg grid place-items-center group transition"
+        :class="routeStartsWith(item.key) ? (theme==='dark'?'bg-ink-700/60 text-terra-300':'bg-ink-200 text-terra-700') : (theme==='dark'?'text-ink-400 hover:text-ink-100 hover:bg-ink-800/60':'text-ink-500 hover:text-ink-900 hover:bg-ink-100')"
+        :aria-label="item.label">
+        <i class="ph text-lg" :class="item.icon"></i>
+        <span x-show="routeStartsWith(item.key)" class="absolute left-0 top-2 bottom-2 w-0.5 bg-terra-400 rounded-r-full"></span>
+      </a>
+    </template>
+  </nav>
+
+  <!-- Main canvas -->
+  <main class="flex-1 min-w-0 relative">
+
+    <!-- ========== CANVAS: route-based -->
+    <div class="px-3 md:px-8 pt-4 md:pt-6 pb-40 md:pb-28 space-y-6 md:space-y-8">
+
+      <!-- Breadcrumb + title -->
+      <div class="flex flex-wrap items-start gap-3 md:gap-4">
+        <div class="flex-1 min-w-0">
+          <nav class="flex items-center gap-1.5 text-[11px] md:text-xs flex-wrap" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+            <span class="truncate max-w-[140px] md:max-w-none" x-text="roleLabel(role)"></span>
+            <template x-for="(c,i) in crumbs()" :key="i">
+              <span class="flex items-center gap-1.5">
+                <i class="ph ph-caret-right text-[10px]"></i>
+                <a :href="c.href" @click.prevent="c.href && go(c.href)"
+                   :class="i === crumbs().length-1 ? (theme==='dark'?'text-ink-200':'text-ink-700') : 'hover:text-terra-400'"
+                   x-text="c.label" class="truncate max-w-[140px] md:max-w-none"></a>
+              </span>
+            </template>
+          </nav>
+          <h1 class="text-display text-[26px] md:text-[44px] leading-[1.1] mt-1.5" x-text="pageTitle()"></h1>
+          <p class="text-meta mt-1 max-w-2xl" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="pageSub()"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0" x-show="primaryCta()">
+          <button @click="doPrimary()"
+            class="px-3.5 h-9 md:h-10 rounded-md text-meta bg-terra-500 hover:bg-terra-400 text-ink-950 font-medium flex items-center gap-2">
+            <i class="ph-bold" :class="primaryCta()?.icon"></i>
+            <span x-text="primaryCta()?.label"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ========== ROUTE: home ========== -->
+      <template x-if="route.path === 'home'">
+        <div class="space-y-6 md:space-y-8 mot-up">
+
+          <!-- PLATFORM home -->
+          <template x-if="role === 'platform'">
+            <div class="space-y-6 md:space-y-8">
+              <!-- Generative pulse -->
+              <article class="relative border rounded-2xl p-4 md:p-6 overflow-hidden noise"
+                       :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                <div class="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-terra-500/10 blur-3xl pointer-events-none"></div>
+                <div class="relative flex flex-col md:flex-row gap-5 md:gap-6">
+                  <div class="flex-1 space-y-3 min-w-0">
+                    <div class="flex items-center gap-2 text-[11px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+                      <i class="ph-duotone ph-sparkle text-terra-400"></i>
+                      <span>Saatlik özet · </span>
+                      <span class="font-mono normal-case" :class="theme==='dark'?'text-ink-200':'text-ink-700'" x-text="now"></span>
+                    </div>
+                    <p class="text-body leading-relaxed" :class="theme==='dark'?'text-ink-100':'text-ink-800'">
+                      Son <b class="text-terra-400">24 saatte</b>
+                      <b x-text="state.metrics.newListings24h + ' yeni ilan'"></b> yayınlandı.
+                      <span :class="theme==='dark'?'text-ink-300':'text-ink-600'">Konya Selçuklu ve Ankara Polatlı'da GMV ivmelendi</span>
+                      (<span class="text-signal-ok">+%18</span>),
+                      <span :class="theme==='dark'?'text-ink-300':'text-ink-600'">İzmir Urla'da ilan başına görüntülenme</span>
+                      <span class="text-signal-bad">−%9</span>.
+                      Moderasyon kuyruğunda <a href="#/trust" @click.prevent="go('#/trust')" class="underline underline-offset-2 hover:text-terra-400 font-medium" x-text="pendingModeration() + ' ilan'"></a> bekliyor.
+                    </p>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                      <button @click="sendIntent('yüksek güvenli sahte ilanları reddet')" class="text-xs px-2.5 py-1 rounded-full border hover:border-terra-400 hover:text-terra-300 transition" :class="theme==='dark'?'border-ink-700 text-ink-300':'border-ink-300 text-ink-600'">yüksek güvenli sahteleri reddet</button>
+                      <button @click="sendIntent('urla için kampanya öner')" class="text-xs px-2.5 py-1 rounded-full border hover:border-terra-400 hover:text-terra-300 transition" :class="theme==='dark'?'border-ink-700 text-ink-300':'border-ink-300 text-ink-600'">urla kampanya önerisi</button>
+                    </div>
+                  </div>
+                  <div class="md:w-64 shrink-0 grid grid-cols-2 md:grid-cols-1 gap-3">
+                    <template x-for="k in platformKpis()" :key="k.k">
+                      <div class="flex items-baseline justify-between">
+                        <div class="min-w-0">
+                          <div class="text-[11px] uppercase tracking-wider truncate" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="k.k"></div>
+                          <div class="text-display text-xl md:text-2xl leading-none mt-0.5" x-text="k.v"></div>
+                        </div>
+                        <span class="text-xs font-mono shrink-0 ml-2" :class="k.d.startsWith('+')?'text-signal-ok':'text-signal-bad'" x-text="k.d"></span>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Fraud clusters -->
+              <section>
+                <header class="flex items-center justify-between mb-3">
+                  <h2 class="text-[11px] md:text-[13px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Dolandırıcılık kümeleri</h2>
+                  <a href="#/trust" @click.prevent="go('#/trust')" class="text-xs text-terra-400 hover:underline">tümü →</a>
+                </header>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <template x-for="c in state.fraudClusters.slice(0,3)" :key="c.id">
+                    <a :href="'#/trust/'+c.id" @click.prevent="go('#/trust/'+c.id)"
+                       class="block border rounded-xl p-4 hover:border-terra-500/40 transition"
+                       :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                      <div class="flex items-start justify-between gap-2 mb-2">
+                        <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium"
+                              :class="c.severity === 'YÜKSEK' ? 'bg-signal-bad/20 text-signal-bad' : c.severity==='ORTA'?'bg-signal-warn/20 text-signal-warn':'bg-ink-800 text-ink-300'"
+                              x-text="c.severity"></span>
+                        <span class="text-[10px] font-mono" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="c.count + ' ilan · güven ' + c.confidence"></span>
+                      </div>
+                      <h3 class="text-body font-medium leading-snug" x-text="c.title"></h3>
+                      <p class="text-xs mt-1.5 leading-relaxed" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="c.reason"></p>
+                    </a>
+                  </template>
+                </div>
+              </section>
+
+              <!-- Seller health -->
+              <section>
+                <header class="flex items-center justify-between mb-3">
+                  <h2 class="text-[11px] md:text-[13px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Satıcı sağlığı</h2>
+                  <a href="#/people" @click.prevent="go('#/people')" class="text-xs text-terra-400 hover:underline">tümü →</a>
+                </header>
+                <div class="border rounded-xl overflow-hidden" :class="theme==='dark'?'bg-ink-850/40 border-ink-800':'bg-white border-ink-200'">
+                  <template x-for="(s,i) in state.sellers.slice(0,4)" :key="s.id">
+                    <a :href="'#/people/'+s.id" @click.prevent="go('#/people/'+s.id)"
+                       class="flex items-center gap-3 px-3 md:px-4 py-3 hover:bg-ink-800/30 transition border-t"
+                       :class="[theme==='dark'?'border-ink-800/60':'border-ink-100', i===0?'border-t-0':'']">
+                      <span class="w-9 h-9 md:w-8 md:h-8 rounded-md bg-gradient-to-br from-terra-300 to-terra-700 grid place-items-center text-ink-900 text-xs font-medium shrink-0" x-text="s.initials"></span>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-meta font-medium truncate" x-text="s.name"></div>
+                        <div class="text-xs truncate" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="s.region + ' · ' + s.tier"></div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="text-meta font-mono" x-text="s.gmv"></div>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded" :class="signalClass(s.signalKind)" x-text="s.signal"></span>
+                      </div>
+                      <i class="ph ph-caret-right text-ink-400 text-sm shrink-0 hidden sm:inline"></i>
+                    </a>
+                  </template>
+                </div>
+              </section>
+            </div>
+          </template>
+
+          <!-- SELLER home -->
+          <template x-if="role === 'seller'">
+            <div class="space-y-6 md:space-y-8">
+              <!-- KPIs -->
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <template x-for="k in sellerKpis()" :key="k.k">
+                  <article class="border rounded-xl p-3 md:p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <div class="text-[10px] md:text-[11px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="k.k"></div>
+                    <div class="text-display text-2xl md:text-3xl mt-1 leading-none" x-text="k.v"></div>
+                    <div class="text-xs mt-2" :class="k.d.startsWith('+')?'text-signal-ok':'text-signal-bad'" x-text="k.d"></div>
+                  </article>
+                </template>
+              </div>
+
+              <!-- Generative advice -->
+              <article class="border rounded-2xl p-5 md:p-6 relative overflow-hidden noise"
+                       :class="theme==='dark'?'bg-gradient-to-br from-terra-900/30 to-ink-850/60 border-terra-700/40':'bg-gradient-to-br from-terra-50 to-white border-terra-200'">
+                <div class="relative flex flex-col md:flex-row gap-4 md:gap-5">
+                  <span class="w-10 h-10 rounded-xl bg-terra-500/20 grid place-items-center text-terra-400 shrink-0">
+                    <i class="ph-duotone ph-lightbulb text-xl"></i>
+                  </span>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[11px] uppercase tracking-wider text-terra-400 mb-1">Ajan önerisi</div>
+                    <p class="text-body leading-relaxed">
+                      <b>Konya/Selçuklu 3 ilanının</b> görüntülenmesi son 7 günde <b>%34 düştü</b>.
+                      Rakip ort. ₺1.420/m² · seninki ₺1.680/m². Fiyatı %12 düşürürsen görüntülenme <b class="text-signal-ok">+%58</b>.
+                    </p>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                      <button @click="sendIntent('fiyat güncelleme önerisini uygula')" class="text-meta px-3 py-1.5 rounded-md bg-terra-500 hover:bg-terra-400 text-ink-950 font-medium">planla</button>
+                      <a href="#/insights" @click.prevent="go('#/insights')" class="text-meta px-3 py-1.5 rounded-md border hover:bg-ink-800/60 inline-block" :class="theme==='dark'?'border-ink-700':'border-ink-300'">raporu aç</a>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <!-- My listings -->
+              <section>
+                <header class="flex items-center justify-between mb-3">
+                  <h2 class="text-[11px] md:text-[13px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">İlanlarım</h2>
+                  <a href="#/listings" @click.prevent="go('#/listings')" class="text-xs text-terra-400 hover:underline">tümü →</a>
+                </header>
+                <div class="space-y-2">
+                  <template x-for="L in myListings().slice(0,3)" :key="L.id">
+                    <a :href="'#/listings/'+L.id" @click.prevent="go('#/listings/'+L.id)"
+                       class="flex gap-3 md:gap-4 p-3 md:p-4 border rounded-xl hover:border-terra-500/30 transition"
+                       :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                      <div class="w-16 h-16 md:w-24 md:h-20 rounded-lg bg-gradient-to-br from-ink-700 to-ink-850 shrink-0 relative overflow-hidden noise">
+                        <div class="absolute inset-0 grid place-items-center text-ink-500">
+                          <i class="ph-duotone ph-map-trifold text-2xl md:text-3xl"></i>
+                        </div>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <h3 class="text-meta md:text-body font-medium truncate" x-text="L.title"></h3>
+                            <div class="text-xs mt-0.5" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="L.location + ' · ' + L.m2 + ' m²'"></div>
+                          </div>
+                          <span class="text-display text-sm md:text-lg shrink-0" x-text="L.price"></span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                          <span class="text-[10px] px-1.5 py-0.5 rounded font-mono" :class="theme==='dark'?'bg-ink-800 text-ink-300':'bg-ink-100 text-ink-600'" x-text="L.views + ' gör'"></span>
+                          <span class="text-[10px] px-1.5 py-0.5 rounded font-mono" :class="theme==='dark'?'bg-ink-800 text-ink-300':'bg-ink-100 text-ink-600'" x-text="L.leads + ' lead'"></span>
+                          <span class="text-[10px] px-1.5 py-0.5 rounded"
+                                :class="L.status==='published'?'bg-signal-ok/20 text-signal-ok':L.status==='pending'?'bg-signal-warn/20 text-signal-warn':'bg-ink-800 text-ink-400'"
+                                x-text="statusLabel(L.status)"></span>
+                        </div>
+                      </div>
+                    </a>
+                  </template>
+                </div>
+              </section>
+            </div>
+          </template>
+
+          <!-- SUBTENANT home -->
+          <template x-if="role === 'subtenant'">
+            <div class="space-y-6 md:space-y-8">
+              <article class="border rounded-2xl p-4 md:p-5" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                <div class="flex flex-col md:flex-row md:items-center gap-4">
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[11px] uppercase tracking-wider mb-1" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Alt-kiracı bağlamı</div>
+                    <h2 class="text-display text-xl md:text-2xl">Selçuklu Arazi A.Ş.</h2>
+                    <p class="text-meta mt-1" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Ana satıcı: <b>Anadolu Gayrimenkul</b> · Konya · 38 ilan · 12 kullanıcı</p>
+                  </div>
+                  <div class="flex gap-4 md:gap-6">
+                    <div>
+                      <div class="text-[11px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Pay</div>
+                      <div class="text-display text-xl md:text-2xl">%14.2</div>
+                    </div>
+                    <div>
+                      <div class="text-[11px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Komisyon</div>
+                      <div class="text-display text-xl md:text-2xl">%3.5</div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <section>
+                <h2 class="text-[11px] md:text-[13px] uppercase tracking-wider mb-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Bu hafta</h2>
+                <div class="space-y-2">
+                  <template x-for="e in state.subtenantEvents" :key="e.id">
+                    <article class="border rounded-xl p-3 md:p-3.5 flex items-start gap-3"
+                             :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                      <span class="w-8 h-8 rounded-md grid place-items-center shrink-0"
+                            :class="e.tone==='ok'?'bg-signal-ok/20 text-signal-ok':e.tone==='warn'?'bg-signal-warn/20 text-signal-warn':'bg-ink-800 text-ink-300'">
+                        <i class="ph" :class="e.icon"></i>
+                      </span>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-meta" x-text="e.text"></div>
+                        <div class="text-xs mt-0.5 font-mono" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="e.when"></div>
+                      </div>
+                      <button x-show="e.action" @click="sendIntent(e.text)" class="text-xs text-terra-400 hover:underline shrink-0 whitespace-nowrap" x-text="e.action"></button>
+                    </article>
+                  </template>
+                </div>
+              </section>
+            </div>
+          </template>
+
+          <!-- BUYER home -->
+          <template x-if="role === 'buyer'">
+            <div class="space-y-6 md:space-y-8">
+              <article class="border rounded-2xl p-4 md:p-6 relative overflow-hidden noise"
+                       :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                <div class="flex items-center gap-3 mb-3">
+                  <i class="ph-duotone ph-compass text-terra-400 text-2xl"></i>
+                  <h2 class="text-display text-lg md:text-xl">Yatırım tezi</h2>
+                </div>
+                <p class="text-body leading-relaxed max-w-3xl">
+                  Kayıtlı kriterin: <b>İç Anadolu · 5K–25K m² · imarlı · ana yola &lt;2 km</b>.
+                  Son 30 günde <b class="text-terra-400">214 yeni eşleşme</b>, <b>17 ilan</b> fiyat filtrenin altında düştü.
+                </p>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <a href="#/watchlists" @click.prevent="go('#/watchlists')" class="text-meta px-3 py-1.5 rounded-md bg-terra-500 hover:bg-terra-400 text-ink-950 font-medium">izleme listesi</a>
+                  <button @click="sendIntent('kriterime uyan bu haftanın 10 ilanı')" class="text-meta px-3 py-1.5 rounded-md border" :class="theme==='dark'?'border-ink-700 hover:bg-ink-800/60':'border-ink-300 hover:bg-ink-100'">ajana sor</button>
+                </div>
+              </article>
+
+              <section>
+                <h2 class="text-[11px] md:text-[13px] uppercase tracking-wider mb-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">İzleme listelerim</h2>
+                <div class="grid md:grid-cols-2 gap-3">
+                  <template x-for="w in state.watchlists" :key="w.id">
+                    <a :href="'#/watchlists/'+w.id" @click.prevent="go('#/watchlists/'+w.id)"
+                       class="block border rounded-xl p-4 hover:border-terra-500/30 transition"
+                       :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                      <div class="flex items-start justify-between gap-2 mb-2">
+                        <h3 class="text-body font-medium" x-text="w.name"></h3>
+                        <span class="text-xs font-mono shrink-0" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="w.count + ' parsel'"></span>
+                      </div>
+                      <p class="text-xs leading-relaxed" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="w.summary"></p>
+                      <div class="mt-3 pt-3 border-t text-xs" :class="[theme==='dark'?'border-ink-800':'border-ink-100', w.trend.startsWith('+')?'text-signal-ok':'text-signal-bad']" x-text="'Ort. fiyat trendi: '+w.trend"></div>
+                    </a>
+                  </template>
+                </div>
+              </section>
+            </div>
+          </template>
+
+          <!-- MODERATOR home -->
+          <template x-if="role === 'moderator'">
+            <div class="space-y-6 md:space-y-8">
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Bekleyen</div>
+                  <div class="text-display text-3xl mt-1 leading-none" x-text="pendingModeration()"></div>
+                </article>
+                <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Yüksek</div>
+                  <div class="text-display text-3xl mt-1 leading-none text-signal-bad" x-text="state.moderationQueue.filter(m=>m.tone==='high').length"></div>
+                </article>
+                <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Bugün</div>
+                  <div class="text-display text-3xl mt-1 leading-none">47</div>
+                </article>
+                <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Temyiz</div>
+                  <div class="text-display text-3xl mt-1 leading-none">4</div>
+                </article>
+              </div>
+              <a href="#/trust" @click.prevent="go('#/trust')" class="block text-meta text-terra-400 hover:underline">Moderasyon kuyruğunu aç →</a>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: listings (LIST) ========== -->
+      <template x-if="route.path === 'listings' && !route.id">
+        <div class="space-y-4 mot-up">
+          <!-- Filter bar -->
+          <div class="flex flex-wrap gap-2 items-center">
+            <div class="relative flex-1 min-w-[200px]">
+              <i class="ph ph-funnel absolute left-3 top-1/2 -translate-y-1/2 text-sm" :class="theme==='dark'?'text-ink-400':'text-ink-500'"></i>
+              <input x-model="filters.listings.q" type="search" placeholder="başlık, parsel, lokasyon…"
+                class="w-full pl-9 pr-3 h-10 rounded-lg border text-meta bg-transparent outline-none focus:border-terra-400"
+                :class="theme==='dark'?'border-ink-700':'border-ink-300'">
+            </div>
+            <select x-model="filters.listings.status" class="h-10 px-3 rounded-lg border text-meta bg-transparent"
+                    :class="theme==='dark'?'border-ink-700 bg-ink-900':'border-ink-300 bg-white'">
+              <option value="">Tüm durumlar</option>
+              <option value="published">Yayında</option>
+              <option value="pending">Onay bekliyor</option>
+              <option value="rejected">Reddedildi</option>
+              <option value="draft">Taslak</option>
+            </select>
+            <select x-model="filters.listings.region" class="h-10 px-3 rounded-lg border text-meta bg-transparent hidden md:block"
+                    :class="theme==='dark'?'border-ink-700 bg-ink-900':'border-ink-300 bg-white'">
+              <option value="">Tüm bölgeler</option>
+              <option>Konya</option><option>Ankara</option><option>İzmir</option><option>Antalya</option>
+            </select>
+          </div>
+
+          <!-- Count -->
+          <div class="text-xs" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="filteredListings().length + ' ilan'"></div>
+
+          <!-- List -->
+          <div class="space-y-2">
+            <template x-for="L in filteredListings()" :key="L.id">
+              <a :href="'#/listings/'+L.id" @click.prevent="go('#/listings/'+L.id)"
+                 class="flex gap-3 md:gap-4 p-3 md:p-4 border rounded-xl hover:border-terra-500/30 transition"
+                 :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                <div class="w-16 h-16 md:w-28 md:h-24 rounded-lg bg-gradient-to-br from-ink-700 to-ink-850 shrink-0 relative overflow-hidden noise">
+                  <div class="absolute inset-0 grid place-items-center text-ink-500">
+                    <i class="ph-duotone ph-map-trifold text-2xl md:text-3xl"></i>
+                  </div>
+                  <span class="absolute top-1 left-1 text-[9px] md:text-[10px] px-1.5 py-0.5 rounded bg-ink-900/80 font-mono text-ink-200" x-text="L.parcel"></span>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <h3 class="text-meta md:text-body font-medium truncate" x-text="L.title"></h3>
+                      <div class="text-xs mt-0.5" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="L.location + ' · ' + L.m2 + ' m² · ' + L.type"></div>
+                    </div>
+                    <span class="text-display text-base md:text-lg shrink-0" x-text="L.price"></span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 mt-2">
+                    <span class="text-[10px] px-1.5 py-0.5 rounded"
+                          :class="L.status==='published'?'bg-signal-ok/20 text-signal-ok':L.status==='pending'?'bg-signal-warn/20 text-signal-warn':L.status==='rejected'?'bg-signal-bad/20 text-signal-bad':'bg-ink-800 text-ink-400'"
+                          x-text="statusLabel(L.status)"></span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded font-mono" :class="theme==='dark'?'bg-ink-800 text-ink-300':'bg-ink-100 text-ink-600'" x-text="L.views + ' gör'"></span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded font-mono" :class="theme==='dark'?'bg-ink-800 text-ink-300':'bg-ink-100 text-ink-600'" x-text="L.leads + ' lead'"></span>
+                    <template x-if="L.ai">
+                      <span class="text-[10px] px-1.5 py-0.5 rounded border border-terra-500/40 text-terra-400 flex items-center gap-1">
+                        <i class="ph-duotone ph-sparkle"></i><span x-text="L.ai"></span>
+                      </span>
+                    </template>
+                  </div>
+                </div>
+              </a>
+            </template>
+            <template x-if="filteredListings().length === 0">
+              <div class="py-12 text-center prose-ink">
+                <i class="ph-duotone ph-magnifying-glass text-4xl text-ink-500 mb-3 inline-block"></i>
+                <p>Eşleşen ilan yok. Filtreyi temizle ya da yeni ilan ekle.</p>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: listings/:id (DETAY) ========== -->
+      <template x-if="route.path === 'listings' && route.id && route.id !== 'new' && !route.sub">
+        <div class="mot-up">
+          <template x-if="currentListing()">
+            <div class="grid lg:grid-cols-3 gap-6">
+              <!-- left: detail -->
+              <div class="lg:col-span-2 space-y-5">
+                <!-- image -->
+                <div class="aspect-[16/9] rounded-2xl bg-gradient-to-br from-ink-700 to-ink-850 relative overflow-hidden noise">
+                  <div class="absolute inset-0 grid place-items-center text-ink-500">
+                    <i class="ph-duotone ph-map-trifold text-6xl"></i>
+                  </div>
+                  <div class="absolute top-3 left-3 flex gap-2">
+                    <span class="text-[11px] px-2 py-1 rounded bg-ink-900/80 font-mono text-ink-200" x-text="currentListing().parcel"></span>
+                    <span class="text-[11px] px-2 py-1 rounded"
+                          :class="currentListing().status==='published'?'bg-signal-ok/80 text-ink-950':currentListing().status==='pending'?'bg-signal-warn/80 text-ink-950':'bg-ink-900/80 text-ink-200'"
+                          x-text="statusLabel(currentListing().status)"></span>
+                  </div>
+                </div>
+
+                <!-- headline -->
+                <div>
+                  <div class="text-xs uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="currentListing().type"></div>
+                  <div class="flex items-start justify-between gap-3 mt-1">
+                    <h2 class="text-display text-2xl md:text-3xl leading-tight" x-text="currentListing().title"></h2>
+                    <div class="text-right shrink-0">
+                      <div class="text-display text-2xl md:text-3xl" x-text="currentListing().price"></div>
+                      <div class="text-xs mt-0.5" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="'₺' + Math.round(parsePrice(currentListing().price)/parseInt(currentListing().m2.replace(/\./g,''))).toLocaleString('tr-TR') + '/m²'"></div>
+                    </div>
+                  </div>
+                  <p class="text-meta mt-1" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="currentListing().location + ' · ' + currentListing().m2 + ' m²'"></p>
+                </div>
+
+                <!-- metrics -->
+                <div class="grid grid-cols-3 gap-3">
+                  <div class="border rounded-xl p-3" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Görüntülenme</div>
+                    <div class="text-display text-xl mt-0.5" x-text="currentListing().views"></div>
+                  </div>
+                  <div class="border rounded-xl p-3" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Lead</div>
+                    <div class="text-display text-xl mt-0.5" x-text="currentListing().leads"></div>
+                  </div>
+                  <div class="border rounded-xl p-3" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Favori</div>
+                    <div class="text-display text-xl mt-0.5" x-text="Math.floor(currentListing().views*0.08)"></div>
+                  </div>
+                </div>
+
+                <!-- description -->
+                <div>
+                  <h3 class="text-[11px] uppercase tracking-wider mb-2" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Açıklama</h3>
+                  <p class="text-body leading-relaxed" x-text="currentListing().description || defaultDesc(currentListing())"></p>
+                </div>
+
+                <!-- action row -->
+                <div class="flex flex-wrap gap-2 pt-2">
+                  <a :href="'#/listings/'+currentListing().id+'/edit'" @click.prevent="go('#/listings/'+currentListing().id+'/edit')"
+                     class="text-meta px-3.5 h-10 rounded-md bg-terra-500 hover:bg-terra-400 text-ink-950 font-medium flex items-center gap-2">
+                    <i class="ph-bold ph-pencil"></i><span>Düzenle</span>
+                  </a>
+                  <button @click="sendIntent('bu ilan için fiyat önerisi ve rakip analizi')" class="text-meta px-3.5 h-10 rounded-md border flex items-center gap-2" :class="theme==='dark'?'border-ink-700 hover:bg-ink-800/60':'border-ink-300 hover:bg-ink-100'">
+                    <i class="ph-duotone ph-sparkle text-terra-400"></i><span>Ajana sor</span>
+                  </button>
+                  <template x-if="role === 'moderator' || role === 'platform'">
+                    <div class="flex gap-2">
+                      <button @click="approveListing(currentListing().id)" class="text-meta px-3.5 h-10 rounded-md bg-signal-ok/20 text-signal-ok border border-signal-ok/40 hover:bg-signal-ok/30 font-medium">Onayla</button>
+                      <button @click="rejectListing(currentListing().id)" class="text-meta px-3.5 h-10 rounded-md bg-signal-bad/20 text-signal-bad border border-signal-bad/40 hover:bg-signal-bad/30 font-medium">Reddet</button>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <!-- right: meta -->
+              <aside class="space-y-4">
+                <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[11px] uppercase tracking-wider mb-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Satıcı</div>
+                  <div class="flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-md bg-gradient-to-br from-terra-300 to-terra-700 grid place-items-center text-ink-900 text-xs font-medium" x-text="currentListing().sellerInitials || 'AG'"></span>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-meta font-medium truncate" x-text="currentListing().sellerName || 'Anadolu Gayrimenkul'"></div>
+                      <a :href="'#/people/'+(currentListing().sellerId||1)" @click.prevent="go('#/people/'+(currentListing().sellerId||1))" class="text-xs text-terra-400 hover:underline">profil →</a>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[11px] uppercase tracking-wider mb-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Emlak bilgisi</div>
+                  <dl class="space-y-2 text-meta">
+                    <div class="flex justify-between gap-3"><dt class="text-ink-400">Parsel</dt><dd class="font-mono" x-text="currentListing().parcel"></dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-ink-400">İmar</dt><dd x-text="currentListing().zoning || 'Konut imarlı'"></dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-ink-400">Tapu</dt><dd x-text="currentListing().deed || 'Müstakil'"></dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-ink-400">KAKS</dt><dd class="font-mono">1.2</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-ink-400">Ana yola</dt><dd class="font-mono">850 m</dd></div>
+                  </dl>
+                </div>
+
+                <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[11px] uppercase tracking-wider mb-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Ajan içgörüsü</div>
+                  <p class="text-xs leading-relaxed" :class="theme==='dark'?'text-ink-300':'text-ink-600'">
+                    Bu ilan bölge ortalamasının <b class="text-terra-400">%18 üzerinde</b> fiyatlandı. Rakip 3 parsel benzer özelliklerde. <b>Fiyat %10 düşürüldüğünde</b> lead tahmini <b class="text-signal-ok">+%41</b>.
+                  </p>
+                </div>
+              </aside>
+            </div>
+          </template>
+          <template x-if="!currentListing()">
+            <div class="py-16 text-center prose-ink">
+              <i class="ph-duotone ph-warning-circle text-5xl text-ink-500 mb-3 inline-block"></i>
+              <p>İlan bulunamadı.</p>
+              <a href="#/listings" @click.prevent="go('#/listings')" class="text-terra-400 hover:underline text-meta mt-3 inline-block">İlanlar listesi →</a>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: listings/new or listings/:id/edit ========== -->
+      <template x-if="route.path === 'listings' && (route.id === 'new' || route.sub === 'edit')">
+        <div class="mot-up max-w-3xl" x-data="listingForm($root)" x-init="init()">
+          <div class="border rounded-2xl p-4 md:p-6" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+            <!-- AI suggest banner -->
+            <div class="flex items-start gap-3 p-3 rounded-lg border border-terra-500/40 bg-terra-500/5 mb-5">
+              <i class="ph-duotone ph-sparkle text-terra-400 text-lg mt-0.5"></i>
+              <div class="flex-1 min-w-0 text-xs">
+                <div class="font-medium text-terra-400 mb-0.5">Ajan yardımı</div>
+                <p class="leading-relaxed" :class="theme==='dark'?'text-ink-300':'text-ink-600'">
+                  Parsel numarası ve konum girersen, açıklama / imar bilgisi / önerilen fiyatı otomatik doldururum.
+                </p>
+              </div>
+              <button @click="aiAutofill()" class="text-xs px-2.5 py-1 rounded-md bg-terra-500 hover:bg-terra-400 text-ink-950 font-medium shrink-0">Doldur</button>
+            </div>
+
+            <form @submit.prevent="save()">
+              <div class="grid md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                  <label class="text-[11px] uppercase tracking-wider mb-1 block" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Başlık</label>
+                  <input x-model="form.title" required class="w-full h-10 px-3 rounded-lg border bg-transparent outline-none focus:border-terra-400 text-meta" :class="theme==='dark'?'border-ink-700':'border-ink-300'">
+                </div>
+                <div>
+                  <label class="text-[11px] uppercase tracking-wider mb-1 block" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Parsel numarası</label>
+                  <input x-model="form.parcel" placeholder="42/817/3" class="w-full h-10 px-3 rounded-lg border bg-transparent outline-none focus:border-terra-400 text-meta font-mono" :class="theme==='dark'?'border-ink-700':'border-ink-300'">
+                </div>
+                <div>
+                  <label class="text-[11px] uppercase tracking-wider mb-1 block" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Konum</label>
+                  <input x-model="form.location" placeholder="Konya/Selçuklu" class="w-full h-10 px-3 rounded-lg border bg-transparent outline-none focus:border-terra-400 text-meta" :class="theme==='dark'?'border-ink-700':'border-ink-300'">
+                </div>
+                <div>
+                  <label class="text-[11px] uppercase tracking-wider mb-1 block" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Alan (m²)</label>
+                  <input x-model="form.m2" type="text" class="w-full h-10 px-3 rounded-lg border bg-transparent outline-none focus:border-terra-400 text-meta font-mono" :class="theme==='dark'?'border-ink-700':'border-ink-300'">
+                </div>
+                <div>
+                  <label class="text-[11px] uppercase tracking-wider mb-1 block" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Fiyat (₺)</label>
+                  <input x-model="form.price" placeholder="14.112.000" class="w-full h-10 px-3 rounded-lg border bg-transparent outline-none focus:border-terra-400 text-meta font-mono" :class="theme==='dark'?'border-ink-700':'border-ink-300'">
+                </div>
+                <div>
+                  <label class="text-[11px] uppercase tracking-wider mb-1 block" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Tip</label>
+                  <select x-model="form.type" class="w-full h-10 px-3 rounded-lg border bg-transparent text-meta" :class="theme==='dark'?'border-ink-700 bg-ink-900':'border-ink-300 bg-white'">
+                    <option>Konut imarlı</option>
+                    <option>Ticari</option>
+                    <option>Sanayi</option>
+                    <option>Tarım</option>
+                    <option>Turizm</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[11px] uppercase tracking-wider mb-1 block" :class="theme==='dark'?'text-ink-400':'text-ink-500'">İmar durumu</label>
+                  <input x-model="form.zoning" class="w-full h-10 px-3 rounded-lg border bg-transparent outline-none focus:border-terra-400 text-meta" :class="theme==='dark'?'border-ink-700':'border-ink-300'">
+                </div>
+                <div class="md:col-span-2">
+                  <label class="text-[11px] uppercase tracking-wider mb-1 block flex items-center gap-2" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+                    <span>Açıklama</span>
+                    <button type="button" @click="aiDescription()" class="text-[10px] px-1.5 py-0.5 rounded border border-terra-500/40 text-terra-400 hover:bg-terra-500/10 normal-case tracking-normal">ajan yaz</button>
+                  </label>
+                  <textarea x-model="form.description" rows="5" class="w-full p-3 rounded-lg border bg-transparent outline-none focus:border-terra-400 text-meta" :class="theme==='dark'?'border-ink-700':'border-ink-300'"></textarea>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2 mt-6 pt-4 border-t" :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+                <button type="submit" class="px-4 h-10 rounded-md bg-terra-500 hover:bg-terra-400 text-ink-950 font-medium text-meta flex items-center gap-2">
+                  <i class="ph-bold ph-check"></i><span x-text="route.id === 'new' ? 'Oluştur ve yayına al' : 'Kaydet'"></span>
+                </button>
+                <button type="button" @click="saveDraft()" class="px-4 h-10 rounded-md border text-meta" :class="theme==='dark'?'border-ink-700 hover:bg-ink-800/60':'border-ink-300 hover:bg-ink-100'">Taslak olarak kaydet</button>
+                <button type="button" @click="go('#/listings')" class="px-4 h-10 rounded-md text-meta ml-auto" :class="theme==='dark'?'text-ink-400 hover:bg-ink-800/60':'text-ink-500 hover:bg-ink-100'">İptal</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: people ========== -->
+      <template x-if="route.path === 'people' && !route.id">
+        <div class="mot-up space-y-4">
+          <div class="relative">
+            <i class="ph ph-users-three absolute left-3 top-1/2 -translate-y-1/2 text-sm" :class="theme==='dark'?'text-ink-400':'text-ink-500'"></i>
+            <input x-model="filters.people.q" type="search" placeholder="satıcı, ekip, bölge…"
+              class="w-full pl-9 pr-3 h-10 rounded-lg border text-meta bg-transparent outline-none focus:border-terra-400"
+              :class="theme==='dark'?'border-ink-700':'border-ink-300'">
+          </div>
+
+          <div class="border rounded-xl overflow-hidden" :class="theme==='dark'?'bg-ink-850/40 border-ink-800':'bg-white border-ink-200'">
+            <template x-for="(s,i) in filteredSellers()" :key="s.id">
+              <a :href="'#/people/'+s.id" @click.prevent="go('#/people/'+s.id)"
+                 class="flex items-center gap-3 px-3 md:px-4 py-3 hover:bg-ink-800/30 transition border-t"
+                 :class="[theme==='dark'?'border-ink-800/60':'border-ink-100', i===0?'border-t-0':'']">
+                <span class="w-10 h-10 rounded-md bg-gradient-to-br from-terra-300 to-terra-700 grid place-items-center text-ink-900 text-xs font-medium shrink-0" x-text="s.initials"></span>
+                <div class="flex-1 min-w-0">
+                  <div class="text-meta font-medium truncate" x-text="s.name"></div>
+                  <div class="text-xs truncate" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="s.region + ' · ' + s.tier + ' · ' + s.listings + ' ilan'"></div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-meta font-mono" x-text="s.gmv"></div>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded inline-block mt-0.5" :class="signalClass(s.signalKind)" x-text="s.signal"></span>
+                </div>
+              </a>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: people/:id ========== -->
+      <template x-if="route.path === 'people' && route.id">
+        <div class="mot-up">
+          <template x-if="currentSeller()">
+            <div class="grid lg:grid-cols-3 gap-6">
+              <div class="lg:col-span-2 space-y-5">
+                <div class="flex items-center gap-4">
+                  <span class="w-16 h-16 rounded-xl bg-gradient-to-br from-terra-300 to-terra-700 grid place-items-center text-ink-900 text-lg font-medium shrink-0" x-text="currentSeller().initials"></span>
+                  <div class="min-w-0 flex-1">
+                    <h2 class="text-display text-2xl md:text-3xl leading-tight" x-text="currentSeller().name"></h2>
+                    <p class="text-meta" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="currentSeller().region + ' · ' + currentSeller().tier + ' satıcı'"></p>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                  <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">30g GMV</div>
+                    <div class="text-display text-xl mt-0.5" x-text="currentSeller().gmv"></div>
+                  </div>
+                  <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">İlan</div>
+                    <div class="text-display text-xl mt-0.5" x-text="currentSeller().listings"></div>
+                  </div>
+                  <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Sinyal</div>
+                    <div class="text-meta mt-1"><span class="px-1.5 py-0.5 rounded" :class="signalClass(currentSeller().signalKind)" x-text="currentSeller().signal"></span></div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 class="text-[11px] uppercase tracking-wider mb-2" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Bu satıcının ilanları</h3>
+                  <div class="space-y-2">
+                    <template x-for="L in listingsBySeller(currentSeller().id).slice(0,5)" :key="L.id">
+                      <a :href="'#/listings/'+L.id" @click.prevent="go('#/listings/'+L.id)"
+                        class="flex items-center gap-3 p-3 border rounded-xl hover:border-terra-500/30 transition"
+                        :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                        <span class="font-mono text-xs shrink-0" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="L.parcel"></span>
+                        <div class="flex-1 min-w-0">
+                          <div class="text-meta truncate" x-text="L.title"></div>
+                          <div class="text-xs" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="L.location"></div>
+                        </div>
+                        <span class="text-meta font-mono shrink-0" x-text="L.price"></span>
+                      </a>
+                    </template>
+                  </div>
+                </div>
+              </div>
+
+              <aside class="space-y-4">
+                <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[11px] uppercase tracking-wider mb-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">İletişim</div>
+                  <dl class="space-y-2 text-meta">
+                    <div><dt class="text-ink-400 text-xs">Yetkili</dt><dd>Mehmet Yılmaz</dd></div>
+                    <div><dt class="text-ink-400 text-xs">E-posta</dt><dd class="font-mono text-xs">mehmet@<span x-text="currentSeller().name.toLowerCase().split(' ')[0]"></span>.com</dd></div>
+                    <div><dt class="text-ink-400 text-xs">Telefon</dt><dd class="font-mono">+90 532 xxx xxxx</dd></div>
+                  </dl>
+                </div>
+
+                <div class="flex gap-2">
+                  <button @click="sendIntent(currentSeller().name + ' için 30 günlük performans raporu')" class="flex-1 text-meta px-3 h-9 rounded-md border flex items-center justify-center gap-2" :class="theme==='dark'?'border-ink-700 hover:bg-ink-800':'border-ink-300 hover:bg-ink-100'">
+                    <i class="ph-duotone ph-sparkle text-terra-400"></i><span>Rapor</span>
+                  </button>
+                </div>
+              </aside>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: trust ========== -->
+      <template x-if="route.path === 'trust' && !route.id">
+        <div class="mot-up space-y-4">
+          <div class="flex gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-full" :class="theme==='dark'?'bg-ink-800 text-ink-300':'bg-ink-100 text-ink-600'">
+              <b x-text="pendingModeration()"></b> bekliyor
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-signal-bad/20 text-signal-bad">
+              <b x-text="state.moderationQueue.filter(m=>m.tone==='high').length"></b> yüksek
+            </span>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-3">
+            <template x-for="m in state.moderationQueue" :key="m.id">
+              <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                <div class="flex items-start justify-between gap-2 mb-2">
+                  <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium" :class="m.tone==='high'?'bg-signal-bad/20 text-signal-bad':'bg-signal-warn/20 text-signal-warn'" x-text="m.severity"></span>
+                  <span class="text-[10px] font-mono" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="'güven ' + m.confidence"></span>
+                </div>
+                <a :href="'#/listings/'+m.listingRef" @click.prevent="m.listingRef && go('#/listings/'+m.listingRef)" class="text-meta font-medium hover:text-terra-400 block" x-text="m.listing"></a>
+                <p class="text-xs mt-1 leading-relaxed" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="m.reason"></p>
+                <div class="text-xs mt-2 font-mono" :class="theme==='dark'?'text-ink-500':'text-ink-400'" x-text="m.parcel + ' · ' + m.seller"></div>
+                <div class="flex gap-2 mt-3 pt-3 border-t" :class="theme==='dark'?'border-ink-800':'border-ink-100'">
+                  <button @click="resolveModeration(m.id, 'reject')" class="flex-1 text-xs px-2.5 py-1.5 rounded bg-signal-bad/20 text-signal-bad hover:bg-signal-bad/30 border border-signal-bad/40 font-medium">Reddet</button>
+                  <button @click="resolveModeration(m.id, 'approve')" class="flex-1 text-xs px-2.5 py-1.5 rounded bg-signal-ok/20 text-signal-ok hover:bg-signal-ok/30 border border-signal-ok/40 font-medium">Onayla</button>
+                </div>
+              </article>
+            </template>
+
+            <template x-if="state.moderationQueue.length === 0">
+              <div class="md:col-span-2 py-12 text-center prose-ink">
+                <i class="ph-duotone ph-check-circle text-5xl text-signal-ok mb-3 inline-block"></i>
+                <p>Moderasyon kuyruğu temiz. Gün sonu raporu ajanda.</p>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: trust/:clusterId ========== -->
+      <template x-if="route.path === 'trust' && route.id">
+        <div class="mot-up">
+          <template x-if="currentCluster()">
+            <div class="space-y-5">
+              <div class="border rounded-2xl p-5 noise" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                <div class="flex items-start justify-between gap-3 mb-3">
+                  <span class="text-[10px] uppercase tracking-wider px-2 py-1 rounded font-medium"
+                        :class="currentCluster().severity==='YÜKSEK'?'bg-signal-bad/20 text-signal-bad':currentCluster().severity==='ORTA'?'bg-signal-warn/20 text-signal-warn':'bg-ink-800 text-ink-300'"
+                        x-text="currentCluster().severity + ' · küme'"></span>
+                  <span class="text-xs font-mono" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="'güven ' + currentCluster().confidence + ' · ' + currentCluster().count + ' ilan'"></span>
+                </div>
+                <h2 class="text-display text-2xl md:text-3xl leading-tight" x-text="currentCluster().title"></h2>
+                <p class="text-body mt-2 leading-relaxed" :class="theme==='dark'?'text-ink-300':'text-ink-600'" x-text="currentCluster().reason"></p>
+
+                <div class="flex flex-wrap gap-2 mt-5 pt-4 border-t" :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+                  <button @click="bulkRejectCluster(currentCluster().id)" class="px-4 h-10 rounded-md bg-signal-bad/20 text-signal-bad border border-signal-bad/40 hover:bg-signal-bad/30 font-medium text-meta">Tüm kümeyi reddet</button>
+                  <button @click="sendIntent('bu küme için detaylı benzerlik analizi')" class="px-4 h-10 rounded-md border text-meta flex items-center gap-2" :class="theme==='dark'?'border-ink-700 hover:bg-ink-800/60':'border-ink-300 hover:bg-ink-100'">
+                    <i class="ph-duotone ph-sparkle text-terra-400"></i><span>Detaylı analiz</span>
+                  </button>
+                </div>
+              </div>
+
+              <h3 class="text-[11px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Kümedeki ilanlar</h3>
+              <div class="space-y-2">
+                <template x-for="L in state.listings.slice(0, currentCluster().count)" :key="L.id">
+                  <a :href="'#/listings/'+L.id" @click.prevent="go('#/listings/'+L.id)"
+                     class="flex items-center gap-3 p-3 border rounded-xl hover:border-signal-bad/40 transition"
+                     :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <span class="w-8 h-8 rounded bg-ink-800 shrink-0 grid place-items-center text-ink-400"><i class="ph ph-map-trifold"></i></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-meta truncate" x-text="L.title"></div>
+                      <div class="text-xs font-mono" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="L.parcel"></div>
+                    </div>
+                    <i class="ph ph-caret-right text-sm shrink-0"></i>
+                  </a>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: finance ========== -->
+      <template x-if="route.path === 'finance'">
+        <div class="mot-up space-y-6">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+              <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">30g GMV</div>
+              <div class="text-display text-2xl mt-1 leading-none">₺1.24B</div>
+              <div class="text-xs mt-2 text-signal-ok">+%12</div>
+            </article>
+            <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+              <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Komisyon</div>
+              <div class="text-display text-2xl mt-1 leading-none">₺43.4M</div>
+              <div class="text-xs mt-2 text-signal-ok">+%15</div>
+            </article>
+            <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+              <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Payout bekleyen</div>
+              <div class="text-display text-2xl mt-1 leading-none">₺8.2M</div>
+              <div class="text-xs mt-2" :class="theme==='dark'?'text-ink-400':'text-ink-500'">47 satıcı</div>
+            </article>
+            <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+              <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Anomali</div>
+              <div class="text-display text-2xl mt-1 leading-none text-signal-warn">3</div>
+              <div class="text-xs mt-2" :class="theme==='dark'?'text-ink-400':'text-ink-500'">incelemede</div>
+            </article>
+          </div>
+
+          <div class="border rounded-xl p-5" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-meta font-medium">30 günlük GMV</h3>
+              <span class="text-xs font-mono" :class="theme==='dark'?'text-ink-400':'text-ink-500'">₺ milyar</span>
+            </div>
+            <svg viewBox="0 0 400 100" class="w-full h-24" preserveAspectRatio="none">
+              <polyline points="0,80 14,75 28,72 42,68 56,60 70,58 84,52 98,48 112,54 126,46 140,40 154,45 168,38 182,42 196,35 210,30 224,28 238,32 252,26 266,22 280,24 294,20 308,18 322,22 336,16 350,12 364,14 378,10 392,8 400,6"
+                fill="none" stroke="#cf8a54" stroke-width="1.5"/>
+            </svg>
+          </div>
+
+          <div>
+            <h3 class="text-[11px] uppercase tracking-wider mb-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Son payout'lar</h3>
+            <div class="border rounded-xl overflow-hidden" :class="theme==='dark'?'bg-ink-850/40 border-ink-800':'bg-white border-ink-200'">
+              <template x-for="(p,i) in state.payouts" :key="p.id">
+                <div class="flex items-center gap-3 px-4 py-3 border-t" :class="[theme==='dark'?'border-ink-800/60':'border-ink-100', i===0?'border-t-0':'']">
+                  <span class="w-8 h-8 rounded-md shrink-0 grid place-items-center" :class="p.status==='paid'?'bg-signal-ok/20 text-signal-ok':'bg-signal-warn/20 text-signal-warn'">
+                    <i class="ph" :class="p.status==='paid'?'ph-check':'ph-clock'"></i>
+                  </span>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-meta font-medium truncate" x-text="p.seller"></div>
+                    <div class="text-xs font-mono" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="p.date"></div>
+                  </div>
+                  <div class="text-meta font-mono shrink-0" x-text="p.amount"></div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: insights ========== -->
+      <template x-if="route.path === 'insights'">
+        <div class="mot-up space-y-6">
+          <article class="border rounded-2xl p-5 noise" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+            <div class="flex items-center gap-2 text-[11px] uppercase tracking-wider mb-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+              <i class="ph-duotone ph-sparkle text-terra-400"></i><span>Bölge insight'ı</span>
+            </div>
+            <p class="text-body leading-relaxed">
+              Son 30 günde en çok ivmelenen bölge <b class="text-terra-400">Konya/Selçuklu</b> (+%34 view, +%22 lead).
+              İzmir/Urla'da fiyat/m² oranları <b>%9 daraldı</b>; piyasa doygunluk sinyali veriyor.
+              Antalya kıyı arazilerinde <b>ort. bekleme süresi 47 gün</b>.
+            </p>
+          </article>
+
+          <div class="border rounded-xl p-5" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-meta font-medium">Bölgesel fiyat/m² trendi</h3>
+              <span class="text-xs" :class="theme==='dark'?'text-ink-400':'text-ink-500'">son 30g</span>
+            </div>
+            <div class="space-y-3">
+              <template x-for="r in regionTrends()" :key="r.name">
+                <div>
+                  <div class="flex items-baseline justify-between mb-1">
+                    <span class="text-meta" x-text="r.name"></span>
+                    <span class="text-xs font-mono" :class="r.delta.startsWith('+')?'text-signal-ok':'text-signal-bad'" x-text="r.price + '/m² · ' + r.delta"></span>
+                  </div>
+                  <div class="h-1.5 rounded-full overflow-hidden" :class="theme==='dark'?'bg-ink-800':'bg-ink-100'">
+                    <div class="h-full bg-terra-500 rounded-full" :style="'width:'+r.pct+'%'"></div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: automation ========== -->
+      <template x-if="route.path === 'automation'">
+        <div class="mot-up space-y-4">
+          <div class="grid md:grid-cols-2 gap-3">
+            <template x-for="a in state.automations" :key="a.id">
+              <article class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                <div class="flex items-start justify-between gap-2 mb-2">
+                  <div class="flex items-center gap-2">
+                    <i class="ph-duotone text-terra-400 text-xl" :class="a.icon"></i>
+                    <h3 class="text-meta font-medium" x-text="a.name"></h3>
+                  </div>
+                  <label class="inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" :checked="a.active" @change="toggleAutomation(a.id)" class="sr-only peer">
+                    <span class="w-9 h-5 bg-ink-700 rounded-full peer-checked:bg-signal-ok relative transition">
+                      <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition peer-checked:translate-x-4" :class="a.active?'translate-x-4':''"></span>
+                    </span>
+                  </label>
+                </div>
+                <p class="text-xs leading-relaxed" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="a.desc"></p>
+                <div class="flex items-center gap-3 mt-3 pt-3 border-t text-xs font-mono" :class="theme==='dark'?'border-ink-800 text-ink-400':'border-ink-100 text-ink-500'">
+                  <span>MCP: <span class="text-terra-400" x-text="a.tool"></span></span>
+                  <span x-text="a.runs + ' çalıştırma'"></span>
+                </div>
+              </article>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: watchlists (buyer) ========== -->
+      <template x-if="route.path === 'watchlists' && !route.id">
+        <div class="mot-up grid md:grid-cols-2 gap-3">
+          <template x-for="w in state.watchlists" :key="w.id">
+            <a :href="'#/watchlists/'+w.id" @click.prevent="go('#/watchlists/'+w.id)"
+               class="block border rounded-xl p-4 hover:border-terra-500/30 transition"
+               :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <h3 class="text-body font-medium" x-text="w.name"></h3>
+                <span class="text-xs font-mono shrink-0" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="w.count + ' parsel'"></span>
+              </div>
+              <p class="text-xs leading-relaxed" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="w.summary"></p>
+              <div class="mt-3 pt-3 border-t text-xs" :class="[theme==='dark'?'border-ink-800':'border-ink-100', w.trend.startsWith('+')?'text-signal-ok':'text-signal-bad']" x-text="'Ort. fiyat trendi: '+w.trend"></div>
+            </a>
+          </template>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: watchlists/:id ========== -->
+      <template x-if="route.path === 'watchlists' && route.id">
+        <div class="mot-up">
+          <template x-if="currentWatchlist()">
+            <div class="space-y-5">
+              <div>
+                <h2 class="text-display text-2xl md:text-3xl" x-text="currentWatchlist().name"></h2>
+                <p class="text-meta mt-1" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="currentWatchlist().summary"></p>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3">
+                <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Parsel</div>
+                  <div class="text-display text-2xl mt-1" x-text="currentWatchlist().count"></div>
+                </div>
+                <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Trend</div>
+                  <div class="text-display text-2xl mt-1" :class="currentWatchlist().trend.startsWith('+')?'text-signal-ok':'text-signal-bad'" x-text="currentWatchlist().trend"></div>
+                </div>
+                <div class="border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Yeni</div>
+                  <div class="text-display text-2xl mt-1">+3</div>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <template x-for="L in state.listings.slice(0,4)" :key="L.id">
+                  <a :href="'#/listings/'+L.id" @click.prevent="go('#/listings/'+L.id)"
+                     class="flex gap-3 p-3 border rounded-xl hover:border-terra-500/30 transition"
+                     :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                    <span class="w-16 h-14 rounded-lg bg-ink-800 shrink-0 grid place-items-center text-ink-500"><i class="ph-duotone ph-map-trifold text-xl"></i></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-meta font-medium truncate" x-text="L.title"></div>
+                      <div class="text-xs" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="L.location + ' · ' + L.m2 + ' m²'"></div>
+                    </div>
+                    <span class="text-meta font-mono self-center shrink-0" x-text="L.price"></span>
+                  </a>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <!-- ========== ROUTE: 404 ========== -->
+      <template x-if="route.path === '404'">
+        <div class="mot-up py-16 text-center prose-ink">
+          <i class="ph-duotone ph-compass text-6xl text-ink-500 mb-4 inline-block"></i>
+          <h2 class="text-display text-2xl">Yön kayboldu.</h2>
+          <p class="mt-2">Aradığın yüzey bu rolde görünür değil ya da bu URL henüz mevcut değil.</p>
+          <a href="#/home" @click.prevent="go('#/home')" class="text-terra-400 hover:underline text-meta mt-4 inline-block">Ana sayfaya dön →</a>
+        </div>
+      </template>
+
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================== -->
+<!-- MOBILE NAV DRAWER -->
+<!-- ============================================================== -->
+<div x-show="nav.open" x-cloak class="fixed inset-0 z-50" x-transition.opacity @keydown.escape.window="nav.open=false">
+  <div class="absolute inset-0 bg-ink-950/70 backdrop-blur-sm" @click="nav.open=false"></div>
+  <nav class="absolute left-0 top-0 bottom-0 w-[85%] max-w-[340px] border-r overflow-y-auto pt-safe pb-safe mot-up"
+       :class="theme==='dark'?'bg-ink-900 border-ink-800':'bg-ink-50 border-ink-200'">
+    <div class="p-4">
+      <div class="flex items-center justify-between mb-4">
+        <span class="font-serif text-lg">arsam<span :class="theme==='dark'?'text-ink-400':'text-ink-500'">/labs</span></span>
+        <button @click="nav.open=false" class="p-2 -mr-2" aria-label="Kapat"><i class="ph ph-x"></i></button>
+      </div>
+
+      <!-- Role simulation -->
+      <div class="text-[10px] uppercase tracking-wider mb-2 flex items-center gap-2" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+        <i class="ph ph-user-switch"></i><span>Rol simülasyonu</span>
+      </div>
+      <div class="space-y-1 mb-6">
+        <template x-for="r in roles" :key="r.key">
+          <button @click="goRole(r.key); nav.open=false"
+            class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition"
+            :class="role === r.key ? (theme==='dark'?'bg-ink-800/80':'bg-ink-200') : (theme==='dark'?'hover:bg-ink-800/40':'hover:bg-ink-100')">
+            <span class="w-2 h-2 rounded-full shrink-0" :class="'dot-'+r.key"></span>
+            <div class="flex-1 min-w-0">
+              <div class="text-meta font-medium truncate" x-text="r.label"></div>
+              <div class="text-xs truncate" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="r.scope"></div>
+            </div>
+            <i x-show="role === r.key" class="ph-bold ph-check text-terra-400 shrink-0"></i>
+          </button>
+        </template>
+      </div>
+
+      <!-- Sections -->
+      <div class="text-[10px] uppercase tracking-wider mb-2" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Bölümler</div>
+      <div class="space-y-1">
+        <template x-for="item in rail()" :key="item.key">
+          <a :href="item.href" @click.prevent="go(item.href); nav.open=false"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-left"
+            :class="routeStartsWith(item.key) ? (theme==='dark'?'bg-ink-800/80 text-terra-300':'bg-ink-200 text-terra-700') : (theme==='dark'?'hover:bg-ink-800/40':'hover:bg-ink-100')">
+            <i class="ph shrink-0" :class="item.icon"></i>
+            <span class="text-meta" x-text="item.label"></span>
+            <span x-show="item.badge" class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded"
+                  :class="theme==='dark'?'bg-ink-800 text-ink-300':'bg-ink-100 text-ink-600'"
+                  x-text="item.badge"></span>
+          </a>
+        </template>
+      </div>
+
+      <div class="h-px my-5" :class="theme==='dark'?'bg-ink-800':'bg-ink-200'"></div>
+
+      <!-- User -->
+      <div class="flex items-center gap-3 px-2">
+        <span class="w-9 h-9 rounded-full bg-gradient-to-br from-terra-300 to-terra-700 grid place-items-center text-ink-900 text-xs font-medium">İK</span>
+        <div class="flex-1 min-w-0">
+          <div class="text-meta font-medium">İsmail K.</div>
+          <div class="text-xs" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="roleLabel(role)"></div>
+        </div>
+      </div>
+    </div>
+  </nav>
+</div>
+
+<!-- ============================================================== -->
+<!-- COMMAND PALETTE (cmd+K) -->
+<!-- ============================================================== -->
+<div x-show="palette.open" x-cloak class="fixed inset-0 z-[60]" @keydown.escape.window="closePalette()">
+  <div class="absolute inset-0 bg-ink-950/75 backdrop-blur-sm" @click="closePalette()"></div>
+  <div class="absolute inset-x-0 top-0 md:top-[8vh] md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-2xl md:mx-4 mot-pop">
+    <div class="glass border-x md:border md:rounded-2xl pt-safe md:pt-0 overflow-hidden"
+         :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+      <div class="flex items-center gap-3 px-4 h-14 border-b" :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+        <i class="ph ph-magnifying-glass shrink-0" :class="theme==='dark'?'text-ink-400':'text-ink-500'"></i>
+        <input x-model="palette.q" x-ref="paletteInput" @keydown.enter="executePaletteQuery()"
+          placeholder="ilan, bölüm, komut ara…"
+          class="flex-1 bg-transparent outline-none text-body min-w-0">
+        <kbd class="hidden md:inline">esc</kbd>
+        <button @click="closePalette()" class="md:hidden p-1" aria-label="Kapat"><i class="ph ph-x"></i></button>
+      </div>
+
+      <div class="max-h-[calc(100vh-4rem)] md:max-h-[60vh] overflow-y-auto py-2 pb-safe">
+        <!-- AI intent (if q > 3) -->
+        <div x-show="palette.q.trim().length > 3" class="px-3 mx-2 mb-3">
+          <button @click="executePaletteAsIntent()" class="w-full text-left p-3 rounded-lg border border-terra-500/40 bg-terra-500/5 hover:bg-terra-500/10 transition">
+            <div class="flex items-start gap-3">
+              <i class="ph-duotone ph-sparkle text-terra-400 text-lg mt-0.5 shrink-0"></i>
+              <div class="flex-1 min-w-0">
+                <div class="text-[10px] uppercase tracking-wider text-terra-400 mb-0.5">Ajanla yap</div>
+                <div class="text-meta break-words" x-text="'“' + palette.q + '”'"></div>
+                <div class="text-xs mt-1" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Enter · <span x-text="roleLabel(role)"></span> bağlamında</div>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Nav results -->
+        <div class="text-[10px] uppercase tracking-wider px-4 py-1.5" :class="theme==='dark'?'text-ink-400':'text-ink-500'">Bölümler</div>
+        <template x-for="item in paletteResults()" :key="item.label">
+          <button @click="go(item.href); closePalette()"
+            class="w-full flex items-center gap-3 px-4 py-2.5 text-left"
+            :class="theme==='dark'?'hover:bg-ink-800/60':'hover:bg-ink-100'">
+            <i class="ph shrink-0" :class="item.icon" style="color: inherit; opacity:.6"></i>
+            <span class="text-meta flex-1 min-w-0 truncate" x-text="item.label"></span>
+            <i class="ph ph-arrow-elbow-down-left text-sm shrink-0 opacity-50"></i>
+          </button>
+        </template>
+
+        <!-- Listing quick results (if query matches) -->
+        <template x-if="paletteListings().length > 0">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider px-4 py-1.5 mt-3" :class="theme==='dark'?'text-ink-400':'text-ink-500'">İlanlar</div>
+            <template x-for="L in paletteListings()" :key="L.id">
+              <button @click="go('#/listings/'+L.id); closePalette()"
+                class="w-full flex items-center gap-3 px-4 py-2.5 text-left"
+                :class="theme==='dark'?'hover:bg-ink-800/60':'hover:bg-ink-100'">
+                <span class="w-8 h-8 rounded bg-ink-800 shrink-0 grid place-items-center text-ink-400"><i class="ph ph-map-trifold text-sm"></i></span>
+                <div class="flex-1 min-w-0">
+                  <div class="text-meta truncate" x-text="L.title"></div>
+                  <div class="text-xs font-mono" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="L.parcel + ' · ' + L.location"></div>
+                </div>
+              </button>
+            </template>
+          </div>
+        </template>
+      </div>
+
+      <div class="px-4 py-2 border-t flex items-center justify-between text-[10px] pb-safe"
+           :class="theme==='dark'?'border-ink-800 text-ink-400':'border-ink-200 text-ink-500'">
+        <div class="flex items-center gap-3">
+          <span><kbd>↵</kbd> git</span>
+          <span class="hidden md:inline"><kbd>⌘K</kbd> aç/kapa</span>
+        </div>
+        <span class="font-mono truncate ml-2" x-text="'kapsam: ' + roleLabel(role)"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- AGENT DOCK / BOTTOM SHEET -->
+<!-- ============================================================== -->
+<div x-show="agent.open" x-cloak class="fixed inset-0 z-50" @keydown.escape.window="agent.open=false">
+  <div class="absolute inset-0 bg-ink-950/60 backdrop-blur-sm md:hidden" @click="agent.open=false"></div>
+  <aside class="absolute md:top-0 md:right-0 md:bottom-0 md:w-[440px] md:border-l inset-x-0 bottom-0 top-[10vh] md:top-0 glass border-t md:border-t-0 flex flex-col rounded-t-2xl md:rounded-none mot-up"
+         :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+
+    <!-- Mobile handle -->
+    <div class="md:hidden shrink-0 pt-1 flex justify-center">
+      <div class="sheet-handle"></div>
+    </div>
+
+    <div class="flex items-center gap-3 px-4 h-14 border-b shrink-0" :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+      <i class="ph-duotone ph-sparkle text-terra-400 text-lg"></i>
+      <div class="flex-1 min-w-0">
+        <div class="text-meta font-medium">Ajan</div>
+        <div class="text-[11px] font-mono truncate" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="'bağlam: ' + roleLabel(role)"></div>
+      </div>
+      <button @click="clearAgent()" class="p-1.5 rounded hover:bg-ink-700/40 text-xs" aria-label="Temizle" title="Konuşmayı sıfırla">
+        <i class="ph ph-arrow-counter-clockwise"></i>
+      </button>
+      <button @click="agent.open = false" class="p-1.5 rounded hover:bg-ink-700/40" aria-label="Kapat">
+        <i class="ph ph-x"></i>
+      </button>
+    </div>
+
+    <!-- Transcript -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-4" id="agent-transcript" x-ref="transcript">
+      <template x-if="agent.transcript.length === 0">
+        <div class="text-center py-8 prose-ink">
+          <i class="ph-duotone ph-sparkle text-4xl text-terra-400 mb-3 inline-block"></i>
+          <p class="text-meta mb-4" :class="theme==='dark'?'text-ink-300':'text-ink-600'">Ne yapayım?</p>
+          <div class="flex flex-wrap gap-1.5 justify-center">
+            <template x-for="qi in quickIntents()" :key="qi">
+              <button @click="sendIntent(qi)" class="text-xs px-2.5 py-1.5 rounded-md border hover:border-terra-400 hover:text-terra-400 transition" :class="theme==='dark'?'border-ink-700 text-ink-400':'border-ink-300 text-ink-500'" x-text="qi"></button>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <template x-for="(msg,idx) in agent.transcript" :key="idx">
+        <div>
+          <template x-if="msg.role === 'user'">
+            <div class="flex gap-3">
+              <span class="w-7 h-7 rounded-md bg-gradient-to-br from-terra-300 to-terra-700 grid place-items-center text-ink-900 text-xs font-medium shrink-0">İK</span>
+              <div class="flex-1 text-meta pt-0.5 min-w-0 break-words" x-text="msg.text"></div>
+            </div>
+          </template>
+
+          <template x-if="msg.role === 'assistant'">
+            <div class="space-y-3">
+              <div class="flex gap-3">
+                <span class="w-7 h-7 rounded-md shrink-0 grid place-items-center" :class="theme==='dark'?'bg-ink-800':'bg-ink-100'">
+                  <i class="ph-duotone ph-sparkle text-terra-400"></i>
+                </span>
+                <div class="flex-1 text-meta pt-0.5 min-w-0 break-words" :class="theme==='dark'?'text-ink-200':'text-ink-700'" x-text="msg.text"></div>
+              </div>
+
+              <template x-if="msg.steps?.length">
+                <div class="ml-10 space-y-2">
+                  <template x-for="(s,si) in msg.steps" :key="si">
+                    <details class="step" :class="s.status">
+                      <summary class="flex items-center gap-2 text-xs">
+                        <i class="ph shrink-0" :class="s.status==='ok'?'ph-check-circle text-signal-ok':s.status==='wait'?'ph-circle-notch mot-blink text-signal-warn':s.status==='bad'?'ph-x-circle text-signal-bad':'ph-circle text-ink-400'"></i>
+                        <span class="font-mono truncate" :class="theme==='dark'?'text-ink-300':'text-ink-600'" x-text="s.tool"></span>
+                        <span class="truncate" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="s.args"></span>
+                      </summary>
+                      <div class="mt-2 text-xs leading-relaxed break-words" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="s.output"></div>
+                    </details>
+                  </template>
+                </div>
+              </template>
+
+              <template x-if="msg.approval">
+                <div class="ml-10 border rounded-xl p-3.5" :class="theme==='dark'?'bg-ink-850/60 border-ink-700':'bg-white border-ink-200'">
+                  <div class="flex items-start gap-2 mb-3">
+                    <i class="ph-duotone ph-shield-warning text-signal-warn text-lg mt-0.5 shrink-0"></i>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-meta font-medium">Onay gerekli</div>
+                      <div class="text-xs mt-0.5" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="msg.approval.summary"></div>
+                    </div>
+                  </div>
+
+                  <div class="space-y-1 mb-3 font-mono text-xs">
+                    <template x-for="d in msg.approval.diff" :key="d.k">
+                      <div class="px-2 py-1 rounded flex items-baseline gap-2 flex-wrap"
+                           :class="d.kind==='add'?'diff-add':d.kind==='del'?'diff-del':(theme==='dark'?'bg-ink-800/50':'bg-ink-100')">
+                        <span class="shrink-0" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="d.k + ':'"></span>
+                        <span class="break-all" x-text="d.v"></span>
+                      </div>
+                    </template>
+                  </div>
+
+                  <div class="text-xs mb-3 flex items-center gap-2" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+                    <i class="ph ph-target"></i>
+                    <span>Etki: <b :class="theme==='dark'?'text-ink-200':'text-ink-700'" x-text="msg.approval.blast"></b></span>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2">
+                    <button @click="approve(idx,'approve')" class="text-xs px-3 py-1.5 rounded bg-signal-ok/20 text-signal-ok border border-signal-ok/40 hover:bg-signal-ok/30 font-medium">Onayla</button>
+                    <button @click="approve(idx,'reject')" class="text-xs px-3 py-1.5 rounded border" :class="theme==='dark'?'border-ink-700 hover:bg-ink-800 text-ink-400':'border-ink-300 hover:bg-ink-100 text-ink-500'">Reddet</button>
+                  </div>
+                </div>
+              </template>
+
+              <template x-if="msg.artifact?.kind === 'table'">
+                <div class="ml-10 border rounded-xl overflow-hidden" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="px-3 py-2 border-b flex items-center gap-2 text-xs" :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+                    <i class="ph ph-table" :class="theme==='dark'?'text-ink-400':'text-ink-500'"></i>
+                    <span class="font-mono" :class="theme==='dark'?'text-ink-300':'text-ink-600'" x-text="msg.artifact.title"></span>
+                  </div>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-xs">
+                      <thead class="text-[10px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+                        <tr>
+                          <template x-for="h in msg.artifact.headers" :key="h">
+                            <th class="px-3 py-2 text-left font-medium" x-text="h"></th>
+                          </template>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <template x-for="(r,ri) in msg.artifact.rows" :key="ri">
+                          <tr class="border-t" :class="theme==='dark'?'border-ink-800/60':'border-ink-100'">
+                            <template x-for="c in r" :key="c">
+                              <td class="px-3 py-2 font-mono whitespace-nowrap" x-text="c"></td>
+                            </template>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </template>
+
+              <template x-if="msg.artifact?.kind === 'spark'">
+                <div class="ml-10 border rounded-xl p-4" :class="theme==='dark'?'bg-ink-850/60 border-ink-800':'bg-white border-ink-200'">
+                  <div class="flex items-baseline justify-between mb-2">
+                    <div class="min-w-0">
+                      <div class="text-[11px] uppercase tracking-wider" :class="theme==='dark'?'text-ink-400':'text-ink-500'" x-text="msg.artifact.label"></div>
+                      <div class="text-display text-2xl" x-text="msg.artifact.value"></div>
+                    </div>
+                    <span class="text-xs font-mono shrink-0 ml-2" :class="msg.artifact.delta.startsWith('+')?'text-signal-ok':'text-signal-bad'" x-text="msg.artifact.delta"></span>
+                  </div>
+                  <svg viewBox="0 0 200 40" class="w-full h-10" preserveAspectRatio="none">
+                    <polyline :points="msg.artifact.points" fill="none" stroke="#cf8a54" stroke-width="1.5"/>
+                  </svg>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <div x-show="agent.thinking" class="flex gap-3 text-xs" :class="theme==='dark'?'text-ink-400':'text-ink-500'">
+        <span class="w-7 h-7 rounded-md shrink-0 grid place-items-center" :class="theme==='dark'?'bg-ink-800':'bg-ink-100'">
+          <i class="ph ph-circle-notch mot-blink text-terra-400"></i>
+        </span>
+        <span class="pt-1.5">tool seçiyor…</span>
+      </div>
+    </div>
+
+    <!-- Quick intents (when has content) -->
+    <div x-show="agent.transcript.length > 0" class="px-4 py-2 border-t shrink-0 flex gap-1.5 overflow-x-auto"
+         :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+      <template x-for="qi in quickIntents()" :key="qi">
+        <button @click="sendIntent(qi)" class="text-xs px-2 py-1 rounded-md border whitespace-nowrap shrink-0 hover:border-terra-400 hover:text-terra-400 transition" :class="theme==='dark'?'border-ink-700 text-ink-400':'border-ink-300 text-ink-500'" x-text="qi"></button>
+      </template>
+    </div>
+
+    <!-- Input -->
+    <form @submit.prevent="submitIntent()" class="p-3 border-t shrink-0 pb-safe" :class="theme==='dark'?'border-ink-800':'border-ink-200'">
+      <div class="flex items-end gap-2 border rounded-xl p-2 focus-within:border-terra-500/60 transition"
+           :class="theme==='dark'?'bg-ink-900/60 border-ink-700':'bg-white border-ink-300'">
+        <textarea x-model="agent.input" @keydown.enter.prevent="if(!$event.shiftKey){ submitIntent() }"
+          rows="1" placeholder="komut yaz veya doğal dilde iste…"
+          class="flex-1 bg-transparent resize-none outline-none text-meta px-1 py-1 min-w-0"
+          :class="theme==='dark'?'placeholder:text-ink-500':'placeholder:text-ink-400'"></textarea>
+        <button type="submit" class="w-9 h-9 rounded-lg bg-terra-500 hover:bg-terra-400 text-ink-950 grid place-items-center shrink-0" aria-label="Gönder">
+          <i class="ph-bold ph-arrow-up"></i>
+        </button>
+      </div>
+      <div class="flex items-center gap-2 mt-1.5 text-[10px]" :class="theme==='dark'?'text-ink-500':'text-ink-400'">
+        <i class="ph ph-shield-check"></i>
+        <span>Yıkıcı aksiyonlar <b :class="theme==='dark'?'text-ink-300':'text-ink-600'">onay kapısı</b> açar</span>
+        <span class="ml-auto font-mono hidden md:inline">sonnet · mastra</span>
+      </div>
+    </form>
+  </aside>
+</div>
+
+<!-- ============================================================== -->
+<!-- TOAST -->
+<!-- ============================================================== -->
+<div x-show="toast.open" x-cloak x-transition.opacity
+     class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] max-w-[90vw]">
+  <div class="glass border rounded-xl px-4 py-3 flex items-center gap-3 shadow-lg"
+       :class="theme==='dark'?'border-ink-700':'border-ink-200'">
+    <i class="ph shrink-0" :class="toast.kind==='ok'?'ph-check-circle text-signal-ok':toast.kind==='bad'?'ph-warning-circle text-signal-bad':'ph-info text-signal-info'"></i>
+    <span class="text-meta break-words" x-text="toast.msg"></span>
+  </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- ALPINE APP -->
+<!-- ============================================================== -->
+<script>
+const STORE_KEY = 'arsam-labs-v3';
+
+function app(){
+  return {
+    // ---- ui state ----
+    theme: 'dark',
+    nav: { open: false },
+    palette: { open: false, q: '' },
+    agent: { open: false, input: '', transcript: [], thinking: false, unread: false },
+    toast: { open: false, kind: 'ok', msg: '' },
+    now: new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),
+
+    // ---- route ----
+    route: { path: 'home', id: null, sub: null },
+
+    // ---- rbac ----
+    role: 'platform',
+    roles: [
+      { key:'platform',   label:'Platform Yöneticisi',   scope:'tüm kiracılar · çekirdek' },
+      { key:'seller',     label:'Satıcı (Anadolu GM)',   scope:'Anadolu Gayrimenkul Holding' },
+      { key:'subtenant',  label:'Alt-kiracı',            scope:'Selçuklu Arazi A.Ş.' },
+      { key:'buyer',      label:'B2B Alıcı',             scope:'Altay İnşaat · yatırım' },
+      { key:'moderator',  label:'Moderatör',             scope:'trust & safety · TR' },
+    ],
+
+    // ---- persistent state (localStorage) ----
+    state: {
+      listings: [],
+      sellers: [],
+      fraudClusters: [],
+      moderationQueue: [],
+      subtenantEvents: [],
+      watchlists: [],
+      payouts: [],
+      automations: [],
+      metrics: { newListings24h: 4312 }
+    },
+
+    filters: {
+      listings: { q:'', status:'', region:'' },
+      people: { q:'' }
+    },
+
+    // ============ INIT ============
+    init(){
+      this.loadState();
+      this.route = this.parseHash();
+      this.applyTheme();
+
+      // hashchange
+      window.addEventListener('hashchange', () => {
+        this.route = this.parseHash();
+        window.scrollTo({top:0});
+      });
+
+      // kbd shortcuts
+      window.addEventListener('keydown', (e) => {
+        // ⌘K / Ctrl+K
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'){
+          e.preventDefault();
+          this.openPalette();
+        }
+        if (e.key === 'Escape'){
+          if (this.palette.open) this.closePalette();
+          else if (this.agent.open) this.agent.open = false;
+          else if (this.nav.open) this.nav.open = false;
+        }
+      });
+
+      // clock
+      setInterval(() => {
+        this.now = new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+      }, 30000);
+
+      // redirect if no hash
+      if (!location.hash) location.hash = '#/home';
+      this.route = this.parseHash();
+    },
+
+    // ============ STATE LOAD / SAVE ============
+    loadState(){
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (saved) {
+          this.state = saved.state || this.state;
+          this.theme = saved.theme || 'dark';
+          this.role = saved.role || 'platform';
+        } else {
+          this.seed();
+        }
+      } catch(e){ this.seed(); }
+    },
+    saveState(){
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+          state: this.state,
+          theme: this.theme,
+          role: this.role
+        }));
+      } catch(e){}
+    },
+    resetAll(){
+      localStorage.removeItem(STORE_KEY);
+      this.seed();
+      this.showToast('Veri sıfırlandı', 'info');
+    },
+    seed(){
+      this.state.listings = [
+        { id:'1', parcel:'42/817/3', title:'Selçuklu Dikilitaş · imarlı arsa', location:'Konya/Selçuklu', m2:'8.400', type:'Konut imarlı', price:'₺14.112.000', views:'2.840', leads:'9', status:'published', ai:'fiyat önerisi', sellerId:'1', sellerName:'Anadolu Gayrimenkul', sellerInitials:'AG', zoning:'Konut · %25', deed:'Müstakil', description:'Konya/Selçuklu Dikilitaş mevkii, imarlı konut parseli. Ana arter cepheli, altyapısı tam, E-90 karayoluna 2 km mesafede. Çevre dönüşüm planlaması aktif.' },
+        { id:'2', parcel:'42/221/11', title:'Konya Gıda İhtisas OSB yakını sanayi arsası', location:'Konya/Meram', m2:'12.200', type:'Sanayi', price:'₺22.450.000', views:'1.210', leads:'4', status:'published', ai:'açıklama zenginleştir', sellerId:'1', sellerName:'Anadolu Gayrimenkul', sellerInitials:'AG', zoning:'Sanayi · E=0.70' },
+        { id:'3', parcel:'06/440/88', title:'Polatlı ana yola cepheli tarla', location:'Ankara/Polatlı', m2:'45.000', type:'Tarım', price:'₺9.800.000', views:'3.650', leads:'14', status:'published', ai:null, sellerId:'2', sellerName:'Kıyıtepe Emlak', sellerInitials:'KT', zoning:'Tarım' },
+        { id:'4', parcel:'35/88/4', title:'Urla kıyıya 800m · villa imarlı', location:'İzmir/Urla', m2:'2.100', type:'Konut imarlı', price:'₺28.500.000', views:'5.210', leads:'22', status:'pending', ai:null, sellerId:'3', sellerName:'Mülk House', sellerInitials:'MH', zoning:'Konut · ayrık' },
+        { id:'5', parcel:'07/119/22', title:'Antalya Side sahil arsası', location:'Antalya/Manavgat', m2:'1.800', type:'Turizm', price:'₺12.000.000', views:'840', leads:'2', status:'pending', ai:'fiyat anomalisi', sellerId:'4', sellerName:'Palmira Estate', sellerInitials:'PE', zoning:'Turizm' },
+        { id:'6', parcel:'42/817/3-dup', title:'Selçuklu Dikilitaş imarlı arsa (kopya)', location:'Konya/Selçuklu', m2:'8.400', type:'Konut imarlı', price:'₺13.500.000', views:'120', leads:'0', status:'rejected', ai:'tapu hash eşleşti', sellerId:'2', sellerName:'Kıyıtepe Emlak', sellerInitials:'KT' },
+        { id:'7', parcel:'16/902/1', title:'Bursa Yenişehir sanayi arsası', location:'Bursa/Yenişehir', m2:'18.500', type:'Sanayi', price:'₺17.200.000', views:'660', leads:'3', status:'pending', ai:'imar çelişkisi', sellerId:'1', sellerName:'Anadolu Gayrimenkul', sellerInitials:'AG' },
+        { id:'8', parcel:'06/550/4', title:'Ankara Kızılcahamam · orman içi', location:'Ankara/Kızılcahamam', m2:'6.800', type:'Tarım', price:'₺4.500.000', views:'450', leads:'1', status:'draft', ai:null, sellerId:'1', sellerName:'Anadolu Gayrimenkul', sellerInitials:'AG' },
+      ];
+      this.state.sellers = [
+        { id:'1', initials:'AG', name:'Anadolu Gayrimenkul', region:'İç Anadolu', tier:'Altın', gmv:'₺2.1M', listings:'142', signal:'Artıyor', signalKind:'ok' },
+        { id:'2', initials:'KT', name:'Kıyıtepe Emlak', region:'Ege · İzmir', tier:'Gümüş', gmv:'₺890K', listings:'67', signal:'Lead düştü', signalKind:'warn' },
+        { id:'3', initials:'MH', name:'Mülk House', region:'Marmara', tier:'Gümüş', gmv:'₺1.4M', listings:'89', signal:'Yanıt yavaş', signalKind:'warn' },
+        { id:'4', initials:'PE', name:'Palmira Estate', region:'Akdeniz · Antalya', tier:'Platin', gmv:'₺3.7M', listings:'203', signal:'Komisyon gecikti', signalKind:'bad' },
+        { id:'5', initials:'DR', name:'Doruk Real Estate', region:'Marmara · İstanbul', tier:'Platin', gmv:'₺5.2M', listings:'312', signal:'Artıyor', signalKind:'ok' },
+      ];
+      this.state.fraudClusters = [
+        { id:'c1', severity:'YÜKSEK', count:7, confidence:'%94', title:'Aynı telefondan 7 farklı ilan', reason:'+90 532 xxx xxxx son 48 saatte 7 ilanda beyan edildi; tapu fotoğrafları aynı dosya hash\'ini paylaşıyor.' },
+        { id:'c2', severity:'ORTA', count:11, confidence:'%71', title:'Görsel benzerlik · Konya arsa', reason:'11 ilanda aynı drone fotoğrafı farklı parsel numaraları ile kullanılmış.' },
+        { id:'c3', severity:'DÜŞÜK', count:5, confidence:'%58', title:'Fiyat outlier · Polatlı', reason:'5 ilan bölge ortalamasının %60 altında fiyatlandı — açık artırma tuzağı olabilir.' },
+      ];
+      this.state.moderationQueue = [
+        { id:'m1', tone:'high', severity:'YÜKSEK', confidence:'%94', listing:'Selçuklu Dikilitaş imarlı arsa · kopya', reason:'Tapu fotoğrafı başka ilandaki ile birebir (dosya hash eşleşti)', parcel:'42/817/3-dup', seller:'Kıyıtepe Emlak', listingRef:'6' },
+        { id:'m2', tone:'high', severity:'YÜKSEK', confidence:'%88', listing:'Antalya Side sahil arsası · fiyat outlier', reason:'Bölge ortalamasının %72 altında. Açık artırma pattern\'i.', parcel:'07/119/22', seller:'Palmira Estate', listingRef:'5' },
+        { id:'m3', tone:'med',  severity:'ORTA', confidence:'%71', listing:'İzmir Urla tarla · açıklama şüpheli', reason:'Açıklama AI tarafından yazıldı ve fiziksel tutarsızlık içeriyor (yön/eğim).', parcel:'35/88/4', seller:'Mülk House', listingRef:'4' },
+        { id:'m4', tone:'med',  severity:'ORTA', confidence:'%65', listing:'Bursa Yenişehir sanayi arsası', reason:'İmar beyanı ile e-devlet kaydı çelişiyor.', parcel:'16/902/1', seller:'Anadolu GM', listingRef:'7' },
+      ];
+      this.state.subtenantEvents = [
+        { id:'e1', icon:'ph-check-circle', tone:'ok', text:'Parsel 42/817/3 satışı tamamlandı — komisyon işlendi', when:'2 saat önce', action:'dekont' },
+        { id:'e2', icon:'ph-warning', tone:'warn', text:'3 ilan 14 gündür lead almadı — AI fiyat önerisi hazır', when:'dün', action:'öneri' },
+        { id:'e3', icon:'ph-user-plus', tone:'neutral', text:'Yeni ekip üyesi: Zehra Kaya onay bekliyor', when:'2 gün önce', action:'onayla' },
+        { id:'e4', icon:'ph-flow-arrow', tone:'neutral', text:'Aylık kapanış paketi 4 gün içinde otomatik oluşacak', when:'önizleme', action:'önizle' },
+      ];
+      this.state.watchlists = [
+        { id:'w1', name:'İç Anadolu · 5K-25K m² · imarlı', count:47, summary:'Son 30 günde 214 yeni eşleşme. Selçuklu ve Polatlı öne çıktı.', trend:'+%3.2' },
+        { id:'w2', name:'Antalya turizm · sahil', count:12, summary:'Yüksek ortalama fiyat, düşük hareket. Piyasa tutmakta.', trend:'-%1.8' },
+        { id:'w3', name:'Marmara · lojistik cepheli', count:31, summary:'3 yeni OSB duyurusu etrafında %11 yıllık artış sinyali.', trend:'+%11' },
+        { id:'w4', name:'Ege kıyısı · <50K m² tarla', count:19, summary:'Urla ve Çeşme\'de fiyat/m² marjı daraldı.', trend:'-%4.1' },
+      ];
+      this.state.payouts = [
+        { id:'p1', seller:'Anadolu Gayrimenkul', date:'2026-04-20', amount:'₺420K', status:'paid' },
+        { id:'p2', seller:'Doruk Real Estate', date:'2026-04-19', amount:'₺1.2M', status:'paid' },
+        { id:'p3', seller:'Palmira Estate', date:'2026-04-18', amount:'₺680K', status:'pending' },
+        { id:'p4', seller:'Mülk House', date:'2026-04-17', amount:'₺310K', status:'paid' },
+        { id:'p5', seller:'Kıyıtepe Emlak', date:'2026-04-16', amount:'₺240K', status:'paid' },
+      ];
+      this.state.automations = [
+        { id:'a1', name:'Yeni ilan AI zenginleştirme', icon:'ph-sparkle', desc:'Yeni ilan geldiğinde açıklama + SEO meta + kategori + alt text otomatik dolduruluyor.', tool:'mcp.listing_enrich', runs:'1.247', active:true },
+        { id:'a2', name:'Dolandırıcılık taraması', icon:'ph-shield-check', desc:'Her 15 dakikada tapu hash + telefon + görsel benzerliği taranır.', tool:'mcp.fraud_scan', runs:'42.1K', active:true },
+        { id:'a3', name:'Satıcı haftalık rapor', icon:'ph-envelope-simple', desc:'Her Pazartesi 08:00\'de satıcılara performans + öneri raporu e-posta.', tool:'n8n.report_weekly', runs:'312', active:true },
+        { id:'a4', name:'Düşük performanslı ilan uyarısı', icon:'ph-trend-down', desc:'14 günde lead almayan ilanlar için AI fiyat/açıklama önerisi.', tool:'mcp.suggest_refresh', runs:'89', active:false },
+      ];
+      this.saveState();
+    },
+
+    // ============ ROUTING ============
+    parseHash(){
+      const h = (location.hash || '#/home').replace(/^#\/?/,'');
+      const parts = h.split('/').filter(Boolean);
+      return {
+        path: parts[0] || 'home',
+        id: parts[1] || null,
+        sub: parts[2] || null
+      };
+    },
+    go(href){
+      if (!href) return;
+      if (href.startsWith('#')) { location.hash = href.slice(1); }
+      else location.hash = href;
+    },
+    routeStartsWith(p){ return this.route.path === p || (p === 'home' && this.route.path === ''); },
+
+    // ============ RAIL / NAV ============
+    rail(){
+      const full = [
+        { key:'home',       label:'Ana sayfa',   icon:'ph-compass',               href:'#/home' },
+        { key:'listings',   label:'İlanlar',     icon:'ph-map-trifold',           href:'#/listings',   roles:['platform','seller','subtenant','moderator'] },
+        { key:'watchlists', label:'İzleme',      icon:'ph-binoculars',            href:'#/watchlists', roles:['buyer'] },
+        { key:'people',     label:'Kişiler',     icon:'ph-users-three',           href:'#/people',     roles:['platform','seller','subtenant'] },
+        { key:'trust',      label:'Güven',       icon:'ph-shield-check',          href:'#/trust',      roles:['platform','moderator'], badge: String(this.pendingModeration()) },
+        { key:'finance',    label:'Finans',      icon:'ph-currency-circle-dollar',href:'#/finance',    roles:['platform','seller','subtenant'] },
+        { key:'insights',   label:'Analitik',    icon:'ph-chart-line',            href:'#/insights' },
+        { key:'automation', label:'Otomasyon',   icon:'ph-flow-arrow',            href:'#/automation', roles:['platform','seller'] },
+      ];
+      return full.filter(i => !i.roles || i.roles.includes(this.role));
+    },
+
+    // ============ ROLE ============
+    goRole(k){
+      this.role = k;
+      this.saveState();
+      this.go('#/home');
+      this.clearAgent();
+    },
+    roleLabel(k){ return this.roles.find(r=>r.key===k)?.label || k; },
+
+    // ============ THEME ============
+    applyTheme(){
+      document.documentElement.classList.toggle('dark', this.theme === 'dark');
+    },
+    toggleTheme(){
+      this.theme = this.theme === 'dark' ? 'light' : 'dark';
+      this.applyTheme();
+      this.saveState();
+    },
+
+    // ============ PAGE META ============
+    crumbs(){
+      const p = this.route.path;
+      const id = this.route.id;
+      const out = [];
+      if (p !== 'home') out.push({ label: this.rail().find(i=>i.key===p)?.label || p, href: '#/'+p });
+      if (id) {
+        if (p === 'listings' && id === 'new') out.push({ label:'Yeni', href:null });
+        else if (p === 'listings' && this.route.sub === 'edit') out.push({ label:'Düzenle', href:null });
+        else if (p === 'listings') { const L = this.currentListing(); out.push({ label: L?.parcel || id, href:null }); }
+        else if (p === 'people') { const s = this.currentSeller(); out.push({ label: s?.name || id, href:null }); }
+        else if (p === 'trust') { const c = this.currentCluster(); out.push({ label: c?.title?.slice(0,30) || id, href:null }); }
+        else if (p === 'watchlists') { const w = this.currentWatchlist(); out.push({ label: w?.name || id, href:null }); }
+      }
+      return out;
+    },
+    pageTitle(){
+      const p = this.route.path, id = this.route.id;
+      if (p === 'home') return {
+        platform: 'Platform nabzı',
+        seller: 'İşletmem bugün',
+        subtenant: 'Selçuklu Arazi · bölge',
+        buyer: 'Yatırım tezlerim',
+        moderator: 'Trust & Safety merkezi'
+      }[this.role] || 'Ana sayfa';
+      if (p === 'listings' && id === 'new') return 'Yeni ilan oluştur';
+      if (p === 'listings' && this.route.sub === 'edit') return 'İlanı düzenle';
+      if (p === 'listings' && id) return this.currentListing()?.title || 'İlan';
+      if (p === 'listings') return 'İlanlar';
+      if (p === 'people' && id) return this.currentSeller()?.name || 'Satıcı';
+      if (p === 'people') return 'Kişiler & Satıcılar';
+      if (p === 'trust' && id) return 'Dolandırıcılık kümesi';
+      if (p === 'trust') return 'Moderasyon kuyruğu';
+      if (p === 'finance') return 'Finans';
+      if (p === 'insights') return 'Bölgesel analitik';
+      if (p === 'automation') return 'Otomasyon';
+      if (p === 'watchlists' && id) return this.currentWatchlist()?.name || 'Liste';
+      if (p === 'watchlists') return 'İzleme listelerim';
+      if (p === '404') return 'Bulunamadı';
+      return 'Konsol';
+    },
+    pageSub(){
+      const p = this.route.path;
+      if (p === 'home') return {
+        platform:'Sahibinden\'i geride bırakmak için günlük operasyonel eşik. Ajan hazır, sen yön ver.',
+        seller:'İlanlar, leadler, komisyon, ekip. Ajan önerileri ile birlikte.',
+        subtenant:'Bölge bağlamın. Kural ve limitler ana satıcıdan miras.',
+        buyer:'Kriterlerin, izleme listelerin, ajan uyarıların — tek yüzeyde.',
+        moderator:'İnsan onayı bekleyen kararlar · blast-radius + diff preview.'
+      }[this.role] || '';
+      if (p === 'listings' && !this.route.id) return 'Tüm ilanlar. Filtreyle daralt, ajanla birlikte düzenle.';
+      if (p === 'listings' && this.route.id === 'new') return 'Parsel girersen ajan gerisini otomatik dolduruyor.';
+      if (p === 'trust' && !this.route.id) return 'İnsan onayı bekleyen şüpheli ilanlar. Küme bazlı incele.';
+      if (p === 'people') return 'Satıcılar, ekipler, alıcılar — sağlık sinyalleri ile.';
+      if (p === 'finance') return 'GMV, komisyon, payout akışı ve anomaliler.';
+      if (p === 'insights') return 'Bölge, tip ve trend bazlı analitik. Ajan metin özeti ile.';
+      if (p === 'automation') return 'MCP tool\'ları ve n8n akışları — açıp kapatabilirsin.';
+      if (p === 'watchlists') return 'Yatırım kriterine uyan parselleri izle.';
+      return '';
+    },
+    primaryCta(){
+      const p = this.route.path;
+      if (p === 'home' && this.role === 'seller') return { label:'Yeni ilan', icon:'ph-plus', action:() => this.go('#/listings/new') };
+      if (p === 'listings' && !this.route.id && (this.role === 'seller' || this.role === 'platform')) return { label:'Yeni ilan', icon:'ph-plus', action:() => this.go('#/listings/new') };
+      if (p === 'trust' && !this.route.id && this.role === 'moderator') return { label:'Toplu işlem', icon:'ph-lightning', action:() => this.sendIntent('yüksek güvenli sahteleri toplu reddet') };
+      return null;
+    },
+    doPrimary(){ const c = this.primaryCta(); if (c && c.action) c.action(); },
+
+    // ============ DATA HELPERS ============
+    currentListing(){ return this.state.listings.find(L => L.id === this.route.id); },
+    currentSeller(){ return this.state.sellers.find(s => s.id === this.route.id); },
+    currentCluster(){ return this.state.fraudClusters.find(c => c.id === this.route.id); },
+    currentWatchlist(){ return this.state.watchlists.find(w => w.id === this.route.id); },
+    myListings(){
+      if (this.role === 'seller') return this.state.listings.filter(L => L.sellerId === '1');
+      return this.state.listings;
+    },
+    listingsBySeller(id){ return this.state.listings.filter(L => L.sellerId === id); },
+    filteredListings(){
+      const f = this.filters.listings;
+      let list = this.role === 'seller' ? this.myListings() : this.state.listings;
+      if (f.q) {
+        const q = f.q.toLowerCase();
+        list = list.filter(L => L.title.toLowerCase().includes(q) || L.parcel.toLowerCase().includes(q) || L.location.toLowerCase().includes(q));
+      }
+      if (f.status) list = list.filter(L => L.status === f.status);
+      if (f.region) list = list.filter(L => L.location.includes(f.region));
+      return list;
+    },
+    filteredSellers(){
+      const q = this.filters.people.q.toLowerCase();
+      if (!q) return this.state.sellers;
+      return this.state.sellers.filter(s => s.name.toLowerCase().includes(q) || s.region.toLowerCase().includes(q));
+    },
+    pendingModeration(){ return this.state.moderationQueue.length; },
+
+    statusLabel(s){ return { published:'Yayında', pending:'Onay bekliyor', rejected:'Reddedildi', draft:'Taslak' }[s] || s; },
+    signalClass(k){ return { ok:'bg-signal-ok/20 text-signal-ok', warn:'bg-signal-warn/20 text-signal-warn', bad:'bg-signal-bad/20 text-signal-bad' }[k] || 'bg-ink-800 text-ink-300'; },
+    parsePrice(p){ return parseInt(p.replace(/[^\d]/g,'')); },
+    defaultDesc(L){ return `${L.location}, ${L.m2} m² ${L.type} parsel. İmar durumu ${L.zoning || 'belirtildi'}, ana yola yakın, altyapı hazır.`; },
+
+    platformKpis(){ return [
+      { k:'24s GMV', v:'₺41.2M', d:'+%12' },
+      { k:'Aktif ilan', v:'182.4K', d:'+%3.1' },
+      { k:'Yeni satıcı', v:'38', d:'+%22' },
+      { k:'NPS', v:'62', d:'+4' },
+    ]; },
+    sellerKpis(){ return [
+      { k:'Aktif ilan', v:String(this.myListings().filter(L=>L.status==='published').length), d:'+3' },
+      { k:'Görüntülenme', v:'24.3K', d:'+%18' },
+      { k:'Lead', v:'12', d:'+%40' },
+      { k:'Ay GMV', v:'₺3.8M', d:'+%9' },
+    ]; },
+    regionTrends(){ return [
+      { name:'Konya/Selçuklu', price:'₺1.420', delta:'+%3.2', pct:72 },
+      { name:'Ankara/Polatlı', price:'₺980', delta:'+%5.1', pct:48 },
+      { name:'İzmir/Urla', price:'₺3.850', delta:'-%1.8', pct:95 },
+      { name:'Antalya/Manavgat', price:'₺2.620', delta:'+%0.9', pct:64 },
+      { name:'Bursa/Yenişehir', price:'₺840', delta:'+%11', pct:40 },
+    ]; },
+
+    // ============ ACTIONS ============
+    approveListing(id){
+      const L = this.state.listings.find(x => x.id === id);
+      if (L) { L.status = 'published'; this.saveState(); this.showToast('İlan onaylandı ve yayına alındı'); }
+    },
+    rejectListing(id){
+      const L = this.state.listings.find(x => x.id === id);
+      if (L) { L.status = 'rejected'; this.saveState(); this.showToast('İlan reddedildi', 'bad'); this.go('#/listings'); }
+    },
+    resolveModeration(id, kind){
+      const m = this.state.moderationQueue.find(x => x.id === id);
+      if (!m) return;
+      if (m.listingRef) {
+        const L = this.state.listings.find(L => L.id === m.listingRef);
+        if (L) L.status = kind === 'approve' ? 'published' : 'rejected';
+      }
+      this.state.moderationQueue = this.state.moderationQueue.filter(x => x.id !== id);
+      this.saveState();
+      this.showToast(kind === 'approve' ? 'Onaylandı, yayında' : 'Reddedildi', kind === 'approve' ? 'ok' : 'bad');
+    },
+    bulkRejectCluster(id){
+      const c = this.state.fraudClusters.find(x => x.id === id);
+      if (!c) return;
+      this.showToast(`${c.count} ilan reddedildi`, 'bad');
+      this.state.fraudClusters = this.state.fraudClusters.filter(x => x.id !== id);
+      this.saveState();
+      this.go('#/trust');
+    },
+    toggleAutomation(id){
+      const a = this.state.automations.find(x => x.id === id);
+      if (a) { a.active = !a.active; this.saveState(); this.showToast(`"${a.name}" ${a.active?'aktif':'pasif'}`); }
+    },
+
+    // ============ PALETTE ============
+    openPalette(seed){
+      this.palette.q = seed || '';
+      this.palette.open = true;
+      document.body.classList.add('modal-open');
+      this.$nextTick(() => this.$refs.paletteInput?.focus());
+    },
+    closePalette(){
+      this.palette.open = false;
+      this.palette.q = '';
+      document.body.classList.remove('modal-open');
+    },
+    paletteResults(){
+      const q = this.palette.q.trim().toLowerCase();
+      const items = this.rail();
+      if (!q) return items;
+      return items.filter(i => i.label.toLowerCase().includes(q));
+    },
+    paletteListings(){
+      const q = this.palette.q.trim().toLowerCase();
+      if (q.length < 2) return [];
+      return this.state.listings.filter(L =>
+        L.title.toLowerCase().includes(q) || L.parcel.toLowerCase().includes(q) || L.location.toLowerCase().includes(q)
+      ).slice(0,4);
+    },
+    executePaletteQuery(){
+      const q = this.palette.q.trim();
+      if (!q) return;
+      // If matches a rail, navigate
+      const match = this.paletteResults()[0];
+      if (match && q.toLowerCase() === match.label.toLowerCase().slice(0,q.length)){
+        this.go(match.href);
+        this.closePalette();
+        return;
+      }
+      this.executePaletteAsIntent();
+    },
+    executePaletteAsIntent(){
+      const q = this.palette.q.trim();
+      if (!q) return;
+      this.closePalette();
+      this.agent.open = true;
+      this.sendIntent(q);
+    },
+
+    // ============ AGENT ============
+    quickIntents(){
+      return {
+        platform: ['son 24 saatin fraud kümesi', 'GMV düşen 5 satıcı', 'payout anomalileri'],
+        seller: ['bu hafta fiyat önerisi', 'lead\'siz ilanları özetle', 'yeni ilan şablonu'],
+        subtenant: ['bölge aylık kapanış', 'ekip performansı'],
+        buyer: ['kriterime uyan bu haftanın 10\'u', 'DD paketi hazırla'],
+        moderator: ['7 yüksek-güveni reddet', 'temyiz kuyruğunu aç']
+      }[this.role] || [];
+    },
+    submitIntent(){
+      if (!this.agent.input.trim()) return;
+      const t = this.agent.input.trim();
+      this.agent.input = '';
+      this.sendIntent(t);
+    },
+    sendIntent(text){
+      if (!text || !text.trim()) return;
+      text = text.trim();
+      this.agent.transcript.push({ role:'user', text });
+      this.agent.open = true;
+      this.agent.thinking = true;
+      setTimeout(() => this.$refs.transcript?.scrollTo({top:1e9, behavior:'smooth'}), 50);
+      setTimeout(() => {
+        this.agent.thinking = false;
+        this.agent.transcript.push(this.fabricate(text));
+        this.$nextTick(() => this.$refs.transcript?.scrollTo({top:1e9, behavior:'smooth'}));
+      }, 900);
+    },
+    clearAgent(){
+      this.agent.transcript = [];
+      this.agent.input = '';
+    },
+    fabricate(text){
+      const t = text.toLowerCase();
+      if (t.includes('reddet') || t.includes('sil') || t.includes('askıya')){
+        return {
+          role:'assistant',
+          text:'Yıkıcı aksiyon. Önce etki özeti — onayını bekliyorum.',
+          steps:[{ tool:'policy.check', args:'scope · blast_radius', status:'ok', output:'7 ilan · 3 satıcı etkilenecek' }],
+          approval:{
+            summary:'7 yüksek-güven sahte ilan reddedilecek, 3 satıcı uyarı alacak',
+            blast:'7 ilan · 3 satıcı · ₺0 iade',
+            diff:[
+              { k:'status', v:'published → rejected', kind:'del' },
+              { k:'rejection_reason', v:'duplicate_phone · %94 güven', kind:'add' },
+              { k:'seller_notify', v:'3 satıcı · e-posta + panel', kind:'add' },
+              { k:'audit_log', v:'moderator=İsmail K.', kind:'add' },
+            ]
+          }
+        };
+      }
+      if (t.includes('fraud') || t.includes('sahte') || t.includes('dolan')){
+        return {
+          role:'assistant',
+          text:'Son 24 saatte 3 dolandırıcılık kümesi buldum. En yüksek riski yüksek güvenle işaretledim.',
+          steps:[
+            { tool:'fraud.scan', args:'window=24h · severity>=MED', status:'ok', output:'23 aday · 3 kümeye gruplandı' },
+            { tool:'phone.dedup', args:'match=hash(phone)', status:'ok', output:'7 ilan aynı numaradan' },
+          ],
+          artifact:{ kind:'spark', label:'24s fraud sinyali', value:'23', delta:'+8', points:'0,32 20,30 40,28 60,24 80,22 100,18 120,14 140,12 160,10 180,8 200,6' }
+        };
+      }
+      if (t.includes('rapor') || t.includes('özet') || t.includes('gmv') || t.includes('selçuk') || t.includes('konya') || t.includes('performans')){
+        return {
+          role:'assistant',
+          text:'7 günlük bölge raporu hazır. CSV tablo konuşmaya tutturuldu.',
+          steps:[
+            { tool:'db.query', args:'region="Konya/Selçuklu" · window=7d', status:'ok', output:'142 ilan · 8.2K görüntülenme · 31 lead' },
+            { tool:'analytics.benchmark', args:'peer · m2_price', status:'ok', output:'ort ₺1.420 rakip / ₺1.680 sen' },
+          ],
+          artifact:{ kind:'table', title:'selcuklu-7g.csv',
+            headers:['Gün','Yeni ilan','Gör','Lead'],
+            rows:[['Pzt','24','1.190','5'],['Sal','19','1.040','4'],['Çar','22','1.220','6'],['Per','18','980','3'],['Cum','21','1.180','5'],['Cmt','16','1.020','4'],['Paz','22','1.570','4']]
+          }
+        };
+      }
+      if (t.includes('fiyat') || t.includes('güncel')){
+        return {
+          role:'assistant',
+          text:'Fiyat revizyon planı hazırladım. Seçili ilanlar için önerilen tutarları onayına sunuyorum.',
+          steps:[
+            { tool:'analytics.compare', args:'peer_benchmark · m2_price', status:'ok', output:'Ort rakip ₺1.420 / sen ₺1.680' },
+            { tool:'llm.recommend', args:'price_delta · 3 ilan', status:'ok', output:'-%12 düşüş → +%58 görüntülenme · +%41 lead (tahmin)' },
+          ],
+          artifact:{ kind:'table', title:'fiyat-revizyon.csv',
+            headers:['Parsel','Mevcut ₺/m²','Öneri','Lead Δ'],
+            rows:[['42/817/3','1.680','1.478','+41%'],['42/221/11','1.840','1.620','+38%'],['42/109/7','1.590','1.400','+44%']]
+          },
+          approval:{
+            summary:'3 ilanda fiyat güncellemesi + ekip bildirimi',
+            blast:'3 ilan · 1 satıcı · 8 takipçi',
+            diff:[
+              { k:'42/817/3', v:'1.680 → 1.478 ₺/m²', kind:'add' },
+              { k:'42/221/11', v:'1.840 → 1.620 ₺/m²', kind:'add' },
+              { k:'42/109/7', v:'1.590 → 1.400 ₺/m²', kind:'add' },
+            ]
+          }
+        };
+      }
+      if (t.includes('kriter') || t.includes('10') || t.includes('eşleş')){
+        return {
+          role:'assistant',
+          text:'Kriterine uyan bu haftanın ilanlarını getirdim — 4 tanesi fiyat filtrenin altında.',
+          steps:[{ tool:'watchlist.match', args:'İç Anadolu · 5K-25K m²', status:'ok', output:'10 eşleşme · 4 altında fiyatlı' }],
+          artifact:{ kind:'table', title:'bu-haftanin-eslesmeleri.csv',
+            headers:['Parsel','Lokasyon','m²','Fiyat'],
+            rows:[['42/817/3','Konya/Selçuklu','8.400','₺14.1M'],['06/440/88','Ankara/Polatlı','45.000','₺9.8M'],['16/902/1','Bursa/Yenişehir','18.500','₺17.2M'],['42/221/11','Konya/Meram','12.200','₺22.4M']]
+          }
+        };
+      }
+      return {
+        role:'assistant',
+        text:'İsteğini anladım. Bu prototipte üç canlı akış var: fraud tarama, fiyat revizyonu, yıkıcı aksiyon onayı. Gerçek entegrasyonda Mastra + AI SDK + MCP tool\'ları çağrılır.',
+        steps:[{ tool:'intent.classify', args:text.slice(0,40), status:'ok', output:'genel sorgu · demo' }]
+      };
+    },
+    approve(idx, kind){
+      const turn = this.agent.transcript[idx];
+      if (!turn) return;
+      const wasPrice = turn.approval?.summary?.includes('fiyat');
+      const wasReject = turn.approval?.summary?.includes('reddedilecek');
+      turn.approval = null;
+      this.agent.transcript.push({
+        role:'assistant',
+        text: kind === 'approve' ? 'Onaylandı ve uygulandı. Audit log\'a yazıldı.' : 'Reddedildi. Değişiklik yapılmadı.',
+        steps:[{
+          tool: kind === 'approve' ? 'commit.apply' : 'commit.abort',
+          args: 'checkpoint=' + Math.random().toString(36).slice(2,8),
+          status: 'ok',
+          output: kind === 'approve' ? 'uygulandı · 5 dk içinde geri alınabilir' : 'değişiklik yok'
+        }]
+      });
+      if (kind === 'approve' && wasReject){
+        // actually reject fraud cluster
+        const c = this.state.fraudClusters[0];
+        if (c) { this.state.fraudClusters.shift(); this.saveState(); }
+      }
+      this.showToast(kind === 'approve' ? 'Aksiyon uygulandı' : 'İptal edildi', kind === 'approve' ? 'ok' : 'info');
+      this.$nextTick(() => this.$refs.transcript?.scrollTo({top:1e9, behavior:'smooth'}));
+    },
+
+    // ============ TOAST ============
+    showToast(msg, kind = 'ok'){
+      this.toast = { open:true, kind, msg };
+      setTimeout(() => { this.toast.open = false; }, 2600);
+    },
+  };
+}
+
+// Listing form component
+function listingForm(root){
+  return {
+    form: { title:'', parcel:'', location:'', m2:'', price:'', type:'Konut imarlı', zoning:'', description:'' },
+    init(){
+      const r = root.route;
+      if (r.path === 'listings' && r.sub === 'edit' && r.id){
+        const L = root.state.listings.find(x => x.id === r.id);
+        if (L) this.form = { ...this.form, ...L };
+      }
+    },
+    save(){
+      const r = root.route;
+      if (!this.form.title || !this.form.location) {
+        root.showToast('Başlık ve konum zorunlu', 'bad'); return;
+      }
+      if (r.sub === 'edit' && r.id){
+        const L = root.state.listings.find(x => x.id === r.id);
+        if (L) { Object.assign(L, this.form); root.saveState(); root.showToast('İlan güncellendi'); root.go('#/listings/'+r.id); }
+      } else {
+        const newId = String(Date.now()).slice(-4);
+        const newL = { id:newId, ...this.form, views:'0', leads:'0', status: 'pending', ai:null, sellerId:'1', sellerName:'Anadolu Gayrimenkul', sellerInitials:'AG' };
+        if (!newL.price.startsWith('₺')) newL.price = '₺' + newL.price;
+        root.state.listings.unshift(newL);
+        root.saveState();
+        root.showToast('İlan oluşturuldu — onay kuyruğunda');
+        root.go('#/listings/'+newId);
+      }
+    },
+    saveDraft(){
+      const newId = String(Date.now()).slice(-4);
+      const newL = { id:newId, ...this.form, views:'0', leads:'0', status: 'draft', ai:null, sellerId:'1', sellerName:'Anadolu Gayrimenkul', sellerInitials:'AG' };
+      if (newL.price && !newL.price.startsWith('₺')) newL.price = '₺' + newL.price;
+      root.state.listings.unshift(newL);
+      root.saveState();
+      root.showToast('Taslak kaydedildi');
+      root.go('#/listings');
+    },
+    aiAutofill(){
+      if (!this.form.parcel && !this.form.location) { root.showToast('Önce parsel veya konum gir', 'bad'); return; }
+      this.form.title = this.form.title || (this.form.location ? this.form.location + ' · imarlı arsa' : 'Yeni arsa ilanı');
+      this.form.m2 = this.form.m2 || '8.400';
+      this.form.price = this.form.price || '14.112.000';
+      this.form.zoning = this.form.zoning || 'Konut · E=0.25 · KAKS 1.2';
+      this.form.description = this.form.description || 'Ajan otomatik üretti: ' + (this.form.location || 'Bölge') + ', ' + (this.form.m2 || '8.400') + ' m² ' + this.form.type.toLowerCase() + ' parsel. Ana arter cepheli, altyapı hazır. Bölge ortalama fiyat/m² göz önünde bulundurularak listelendi.';
+      root.showToast('Ajan alanları doldurdu — gözden geçir');
+    },
+    aiDescription(){
+      this.form.description = 'Ajan yazdı: ' + (this.form.location || 'Konya/Selçuklu') + ' mevkiinde, ' + (this.form.m2 || '8.400') + ' m² ' + this.form.type.toLowerCase() + ' parsel. Ana yola cephe, altyapı tam, imarı ' + (this.form.zoning || 'konut') + '. Çevre dönüşüm planlaması aktif, yatırım potansiyeli yüksek. Tapu müstakil, sorunsuz.';
+      root.showToast('Açıklama güncellendi');
+    }
+  };
+}
+</script>
+</body>
+</html>
